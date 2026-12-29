@@ -86,7 +86,8 @@ public class NfseNacionalTests
     {
         var chave = new string('1', 50);
         var (id, xml) = GeradorNfseNacional.GerarPedidoCancelamento(2, CnpjPrestador, chave, 1, "Emitida com valor incorreto", DateTimeOffset.UtcNow);
-        Assert.Equal($"PRE{chave}101101001", id);
+        Assert.Equal($"PRE{chave}101101", id);
+        Assert.Equal(59, id.Length);
         XNamespace ns = GeradorNfseNacional.Ns;
         var doc = XDocument.Parse(xml);
         Assert.Equal(chave, doc.Descendants(ns + "chNFSe").Single().Value);

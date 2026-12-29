@@ -146,7 +146,7 @@ public static class GeradorNfseNacional
 
     /// <summary>
     /// Pedido de registro do evento de cancelamento (101101). Motivo: 1 erro na emissão, 2 serviço não prestado, 9 outros.
-    /// Id: "PRE" + chave (50) + tipo do evento (6) + sequencial (3).
+    /// Id: "PRE" + chave (50) + tipo do evento (6); o sequencial (nPedRegEvento) tem 3 dígitos.
     /// </summary>
     public static (string Id, string Xml) GerarPedidoCancelamento(int ambiente, string cnpjAutor, string chaveNfse, int motivo, string justificativa, DateTimeOffset dataHora,
                                                                    string versaoAplicativo = "Vorticis 0.5")
@@ -159,7 +159,7 @@ public static class GeradorNfseNacional
         if (Dig(cnpjAutor).Length != 14) throw new ArgumentException("CNPJ do autor do evento inválido.");
 
         XNamespace ns = Ns;
-        var id = $"PRE{chave}101101001";
+        var id = $"PRE{chave}101101";
         var xml = new XElement(ns + "pedRegEvento", new XAttribute("versao", VersaoLeiaute),
             new XElement(ns + "infPedReg", new XAttribute("Id", id),
                 new XElement(ns + "tpAmb", ambiente),
@@ -167,7 +167,7 @@ public static class GeradorNfseNacional
                 new XElement(ns + "dhEvento", dataHora.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture)),
                 new XElement(ns + "CNPJAutor", Dig(cnpjAutor)),
                 new XElement(ns + "chNFSe", chave),
-                new XElement(ns + "nPedRegEvento", 1),
+                new XElement(ns + "nPedRegEvento", "001"),
                 new XElement(ns + "e101101",
                     new XElement(ns + "xDesc", "Cancelamento de NFS-e"),
                     new XElement(ns + "cMotivo", motivo),
