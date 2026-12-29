@@ -32,6 +32,7 @@ public class FiscalViewsTests(SessaoHeadless headless)
             {
                 (new ImportacaoXmlViewModel(ctx), new ImportacaoXmlView()),
                 (new FechamentoFiscalViewModel(ctx), new FechamentoFiscalView()),
+                (new EmissaoNfseViewModel(ctx), new EmissaoNfseView()),
                 (new AjustesIcmsViewModel(ctx), new AjustesIcmsView()),
                 (new ContasConsumoViewModel(ctx), new ContasConsumoView()),
                 (new InventarioViewModel(ctx), new InventarioView()),

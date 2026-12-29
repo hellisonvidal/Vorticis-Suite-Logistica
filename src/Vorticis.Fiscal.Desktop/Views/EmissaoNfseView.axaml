@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Vorticis.Desktop.Comum.Views" xmlns:g="using:Vorticis.Fiscal.Desktop.Views" xmlns:vm="using:Vorticis.Fiscal.Desktop.ViewModels"
+             x:Class="Vorticis.Fiscal.Desktop.Views.EmissaoNfseView" x:DataType="vm:EmissaoNfseViewModel">
+  <!-- Faturamento › Emissão de NFS-e (Emissor Nacional) -->
+  <DockPanel Margin="8">
+    <c:MensagensView DockPanel.Dock="Bottom" Margin="0,6,0,0" />
+    <ScrollViewer DockPanel.Dock="Top" MaxHeight="430">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="titulo" Text="Emissão de NFS-e (Emissor Nacional)" />
+        <Expander Header="Configuração do prestador" IsExpanded="False">
+          <StackPanel Spacing="6" Margin="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Ambiente" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding Ambientes}" SelectedIndex="{Binding AmbienteIdx}" Width="230" />
+              <TextBlock Text="Série" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding Serie}" Minimum="1" Maximum="99999" FormatString="0" Width="110" />
+              <TextBlock Text="Próximo número" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding ProximoNumero}" Minimum="1" FormatString="0" Width="140" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Município emissor (IBGE)" VerticalAlignment="Center" />
+              <TextBox Text="{Binding MunicipioEmissor}" Width="110" MaxLength="7" />
+              <TextBlock Text="Inscrição municipal" VerticalAlignment="Center" />
+              <TextBox Text="{Binding InscricaoMunicipal}" Width="140" />
+              <TextBlock Text="Simples Nacional" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding OpcoesSimples}" SelectedIndex="{Binding SimplesIdx}" Width="170" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Código de tributação nacional (6 dígitos)" VerticalAlignment="Center" />
+              <TextBox Text="{Binding CodigoTribNacional}" Width="100" MaxLength="6" />
+              <TextBlock Text="Alíquota do ISS (%)" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding AliquotaIss}" Minimum="0" Maximum="5" Increment="0.5" FormatString="0.00" Width="120" />
+              <Button Content="Gravar configuração" Command="{Binding GravarConfiguracaoCommand}" IsEnabled="{Binding PodeEmitir}" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+        <Expander Header="Nova NFS-e" IsExpanded="True">
+          <StackPanel Spacing="6" Margin="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="CPF/CNPJ do tomador" VerticalAlignment="Center" />
+              <TextBox Text="{Binding TomadorDocumento}" Width="160" />
+              <TextBlock Text="Nome" VerticalAlignment="Center" />
+              <TextBox Text="{Binding TomadorNome}" Width="280" />
+              <TextBlock Text="Município (IBGE)" VerticalAlignment="Center" />
+              <TextBox Text="{Binding TomadorMunicipio}" Width="90" MaxLength="7" />
+              <TextBlock Text="E-mail" VerticalAlignment="Center" />
+              <TextBox Text="{Binding TomadorEmail}" Width="200" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Descrição do serviço" VerticalAlignment="Center" />
+              <TextBox Text="{Binding Descricao}" Width="520" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Valor (R$)" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding Valor}" Minimum="0" FormatString="N2" Width="150" />
+              <TextBlock Text="Competência" VerticalAlignment="Center" />
+              <DatePicker SelectedDate="{Binding Competencia}" />
+              <ComboBox ItemsSource="{Binding Retencoes}" SelectedIndex="{Binding RetencaoIdx}" Width="200" />
+              <Button Content="Emitir NFS-e" Classes="accent" Command="{Binding EmitirCommand}" IsEnabled="{Binding PodeEmitir}" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+        <Expander Header="Cancelar a nota selecionada" IsExpanded="False">
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
+            <ComboBox ItemsSource="{Binding Motivos}" SelectedIndex="{Binding MotivoIdx}" Width="190" />
+            <TextBox Text="{Binding Justificativa}" Watermark="Justificativa (mínimo de 15 caracteres)" Width="420" />
+            <Button Content="Cancelar NFS-e" Command="{Binding CancelarCommand}" IsEnabled="{Binding PodeEmitir}" />
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,6">
+      <TextBlock Text="Notas emitidas" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Content="Salvar XML" Command="{Binding SalvarXmlCommand}" />
+    </StackPanel>
+    <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Notas}" SelectedItem="{Binding Selecionada}" IsReadOnly="True" AutoGenerateColumns="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Nº" Binding="{ReflectionBinding Numero}" Width="80" />
+        <DataGridTextColumn Header="Emissão" Binding="{ReflectionBinding Emissao}" Width="130" />
+        <DataGridTextColumn Header="Tomador" Binding="{ReflectionBinding Tomador}" Width="*" />
+        <DataGridTextColumn Header="Valor" Binding="{ReflectionBinding Valor}" Width="100" />
+        <DataGridTextColumn Header="Ambiente" Binding="{ReflectionBinding Ambiente}" Width="110" />
+        <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="100" />
+        <DataGridTextColumn Header="Chave de acesso" Binding="{ReflectionBinding Chave}" Width="300" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

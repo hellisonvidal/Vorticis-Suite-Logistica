@@ -98,11 +98,10 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
             ItemMenu.Separador,
             ItemMenu.Tela("Faturas de frete", T.Faturas)), ItemMenu.Separador,
         .. De(Gerencial, ItemMenu.Tela("Pedidos de venda", E.ViewModels.ErpTelas.PedidosVenda), ItemMenu.Tela("Notas fiscais de saída", Ft.NotaSaida)),
-        .. De(Fiscal, ItemMenu.Tela("NFS-e – Notas fiscais de serviço", Ft.Nfse)),
+        .. De(Fiscal, ItemMenu.Tela("NFS-e – Notas fiscais de serviço", Ft.Nfse), ItemMenu.Tela("Emissão de NFS-e (Emissor Nacional)", Ft.EmissaoNfse)),
         ItemMenu.Separador,
         ItemMenu.EmBreve("Transmissão de CT-e e MDF-e à SEFAZ"),
         ItemMenu.EmBreve("Emissão de NF-e na SEFAZ"),
-        ItemMenu.EmBreve("Transmissão da NFS-e ao Emissor Nacional"),
     ];
 
     /// <summary>Relatórios do faturamento: conhecimentos, faturas de frete, vendas e recebimentos.</summary>

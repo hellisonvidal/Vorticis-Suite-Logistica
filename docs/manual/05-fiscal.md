@@ -71,7 +71,31 @@ A tela abre como **consulta**: escolha o **Período** e clique em **Consultar**.
 
 **Onde fica:** no Vorticis Suite Logística, módulo **Faturamento**, *Faturamento › NFS-e – Notas fiscais de serviço*.
 
-É a mesma consulta das notas de saída, só com as **NFS-e**: a lista com período, busca e o resumo dos valores (com o **ISS**), e **Novo lançamento** já abre a nota com o modelo NFS-e. As NFS-e emitidas no Emissor Nacional ou no site da prefeitura entram por **Importar XML** ou são lançadas à mão. A transmissão da NFS-e ao Emissor Nacional pelo Vorticis ainda não está disponível (aparece "em breve" no menu).
+É a mesma consulta das notas de saída, só com as **NFS-e**: a lista com período, busca e o resumo dos valores (com o **ISS**), e **Novo lançamento** já abre a nota com o modelo NFS-e. As NFS-e emitidas no Emissor Nacional ou no site da prefeitura entram por **Importar XML** ou são lançadas à mão. Para **emitir** a NFS-e pelo Vorticis, veja o próximo tópico.
+
+### Emissão de NFS-e (Emissor Nacional)
+
+**Onde fica:** módulo **Faturamento**, *Faturamento › Emissão de NFS-e (Emissor Nacional)*. Serve para empresas cujo município usa o padrão nacional de NFS-e.
+
+**Antes de começar**
+- Tenha o **certificado digital** (A1) da empresa cadastrado; o sistema o pede na hora de emitir.
+- Abra **Configuração do prestador** e preencha: ambiente, série, próximo número, município emissor (código IBGE), inscrição municipal, se a empresa é do Simples Nacional, o **código de tributação nacional** do serviço (6 dígitos, vem da lista de serviços; confirme com o contador) e a alíquota do ISS. Clique em **Gravar configuração**.
+- O ambiente começa em **Homologação (produção restrita)**: as notas são só de teste e não têm validade fiscal. Só mude para **Produção** quando o contador confirmar que está tudo certo; o sistema pede confirmação.
+
+**Emitir uma nota**
+1. Em **Nova NFS-e**, informe CPF/CNPJ e nome do tomador, a descrição do serviço, o valor, a competência e se o ISS é retido.
+2. Clique em **Emitir NFS-e** e escolha o certificado.
+3. Se o Emissor Nacional autorizar, a nota aparece em **Notas emitidas**, o número da série avança e a nota já é **escriturada** no Fiscal (livros, apurações e contabilização), como se tivesse sido importada.
+4. Se for rejeitada, a mensagem da Sefin é mostrada, nada é gravado e o número não é consumido. Corrija e emita de novo.
+5. Se aparecer um aviso de que a nota foi autorizada mas não foi escriturada, ela já existe na Sefin: importe o XML em *Importação de XML*.
+
+**Cancelar:** selecione a nota, abra **Cancelar a nota selecionada**, escolha o motivo, escreva a justificativa (mínimo de 15 caracteres) e clique em **Cancelar NFS-e**. A nota fica *Cancelada* aqui e no Fiscal.
+
+**XML:** selecione a nota e clique em **Salvar XML** para guardar o arquivo da NFS-e autorizada.
+
+**Quem pode:** consultar exige *Consultar documentos fiscais*; configurar, emitir e cancelar exigem *Importar XML e digitar notas fiscais*.
+
+> Esta função usa o leiaute nacional e não vale para municípios que ainda têm sistema próprio. Teste sempre em homologação antes de passar para produção.
 
 ### Importar uma NF-e pela chave de acesso
 

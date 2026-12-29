@@ -61,8 +61,8 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.NotNull(todos[0].ImportacaoDaTela(FT.Multas));                // as multas também vêm de planilha
         // o módulo Faturamento tem todo o faturamento (o antigo menu Faturamento do Transporte)
         Assert.Equal(["Conhecimentos de transporte (CT-e)", "Manifestos de carga (MDF-e)", "-", "Faturas de frete", "-",
-                      "Pedidos de venda", "Notas fiscais de saída", "NFS-e – Notas fiscais de serviço", "-",
-                      "Transmissão de CT-e e MDF-e à SEFAZ (em breve)", "Emissão de NF-e na SEFAZ (em breve)", "Transmissão da NFS-e ao Emissor Nacional (em breve)"],
+                      "Pedidos de venda", "Notas fiscais de saída", "NFS-e – Notas fiscais de serviço", "Emissão de NFS-e (Emissor Nacional)", "-",
+                      "Transmissão de CT-e e MDF-e à SEFAZ (em breve)", "Emissão de NF-e na SEFAZ (em breve)"],
                      todos[2].Menus.Single(m => Sem(m) == "Faturamento").Filhos!.Select(i => i.Titulo));
         // Compras: compras, estoque e o financeiro das compras (contas a pagar)
         Assert.Equal(["Pedidos de compra", "Notas fiscais de entrada", "Importação de XML", "Notas de compra da manutenção", "-", "_Estoque"],
@@ -90,7 +90,8 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Em(0, FT.Abastecimentos, FT.Viagens, FT.Diarias, FT.Pedagio, FT.Veiculos, FT.Motoristas, FT.Painel, FT.Planos, FT.Itens, FT.Ordens, FT.Autorizacao,
            FT.RelHistoricoManutencao, FT.Multas);
         Em(1, FT.Cotacoes, FT.Coletas, FT.Entregas, FT.TabelasFrete, FT.Rotas, FT.Ciot, FT.Roteirizador);
-        Em(2, FT.Ctes, FT.Manifestos, FT.Faturas, Erp.Desktop.ViewModels.ErpTelas.PedidosVenda, Fiscal.Desktop.ViewModels.Telas.NotaSaida, Fiscal.Desktop.ViewModels.Telas.Nfse);
+        Em(2, FT.Ctes, FT.Manifestos, FT.Faturas, Erp.Desktop.ViewModels.ErpTelas.PedidosVenda, Fiscal.Desktop.ViewModels.Telas.NotaSaida,
+           Fiscal.Desktop.ViewModels.Telas.Nfse, Fiscal.Desktop.ViewModels.Telas.EmissaoNfse);
         Em(3, Erp.Desktop.ViewModels.ErpTelas.PedidosCompra, Fiscal.Desktop.ViewModels.Telas.NotaEntrada, Erp.Desktop.ViewModels.ErpTelas.Estoque,
            Fiscal.Desktop.ViewModels.Telas.ContasPagar, Fiscal.Desktop.ViewModels.Telas.Produtos, Fiscal.Desktop.ViewModels.Telas.RegrasFiscais, FT.Notas);
         Em(4, Fiscal.Desktop.ViewModels.Telas.ContasReceber, Fiscal.Desktop.ViewModels.Telas.ConciliacaoDuplicatas,
@@ -106,7 +107,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                                                                                                     or Fiscal.Desktop.ViewModels.Telas.RegrasFiscais))
                                                           .Select(x => (Modulo: vm.Modulo.NomeCurto, Chave: x.Chave!)).Distinct()).ToList();
         Assert.Empty(doModulo.GroupBy(x => x.Chave).Where(g => g.Count() > 1).Select(g => $"{g.Key}: {string.Join(", ", g.Select(x => x.Modulo))}"));
-        // a transmissão do CT-e/MDF-e e da NFS-e continuam "em breve"; a NFS-e já tem a sua lista (as notas de serviço, lançadas ou importadas)
+        // a NFS-e tem tanto a lista de notas lançadas/importadas quanto a emissão no Emissor Nacional; a NF-e na SEFAZ continua "em breve"
         var nfse = new Fiscal.Desktop.ViewModels.NfseViewModel(todos[2]);
         Assert.Equal((Vorticis.Fiscal.Documentos.ModeloDocumento.NFSe, false, "NFS-e – Notas fiscais de serviço"), (nfse.ModeloFixo, nfse.EscolheModelo, nfse.Titulo));
         // importação de planilha dentro de cada cadastro (botão na janela do cadastro); não há mais o submenu em Cadastros

@@ -168,6 +168,9 @@ public sealed class ModuloFiscal : IModuloDesktop
         c.Instancia("Inventario", m => new InventarioViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(Telas.Inventario, "Lançamentos › SPED Fiscal › Inventário de estoque", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        c.Instancia("EmissaoNfse", m => new EmissaoNfseViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(Telas.EmissaoNfse, "Faturamento › Emissão de NFS-e (Emissor Nacional)", m => m.Pode(Permissao.FiscalDocumentosConsultar), v => v.CarregarAsync());
         c.Instancia("FechamentoFiscal", m => new FechamentoFiscalViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(Telas.FechamentoFiscal, "Apuração › Fechamento do período fiscal", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
