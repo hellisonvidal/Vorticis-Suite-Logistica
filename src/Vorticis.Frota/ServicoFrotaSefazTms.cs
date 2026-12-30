@@ -360,13 +360,21 @@ public sealed partial class ServicoFrota
             _ => ("01", "00"),
         };
 
+        var averbacaoCte = await _db.EscalarAsync<string?>("""
+            SELECT a.numero_averbacao FROM tms.cte_averbacao a
+              JOIN tms.manifesto_cte mc ON mc.cte_id = a.cte_id
+             WHERE mc.manifesto_id = @m AND a.empresa_id = @e
+             ORDER BY a.averbada_em DESC, a.id DESC LIMIT 1
+            """, ct, ("m", manifestoId), ("e", empresa));
+        var averbacaoUsada = string.IsNullOrWhiteSpace(averbacaoCte) ? cfg.AverbacaoPadrao : averbacaoCte;
+
         var ufsPercurso = (m.UfsPercurso ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
                                                .Select(u => u.Trim().ToUpperInvariant()).ToList();
         var dados = new DadosXmlMdfe(cfg.Ambiente, DataHoraEmissao(m.Emissao), GeradorXmlSefazTms.GerarCodigoNumerico(), m.Serie, m.Numero,
                                      m.UfInicio, m.UfFim, ufsPercurso, ctes[0].Origem, ctes[^1].Destino, emitente, cfg.Rntrc,
                                      veic.Placa, veic.Renavam, veic.CapKg, 0, tpRod, tpCar, mot.Nome, mot.Cpf!, chavesCte,
                                      ctes.Sum(c => c.PesoKg), ctes.Sum(c => c.ValorMercadoria), ciots,
-                                     cfg.SeguradoraNome, cfg.SeguradoraCnpj, cfg.ApoliceSeguro, cfg.AverbacaoPadrao, m.Observacao);
+                                     cfg.SeguradoraNome, cfg.SeguradoraCnpj, cfg.ApoliceSeguro, averbacaoUsada, m.Observacao);
         var (chave, xml) = GeradorXmlSefazTms.GerarXmlMdfe(dados);
         var xmlAssinado = GeradorXmlSefazTms.AssinarXml(xml, "infMDFe", certificado);
 
@@ -402,7 +410,7 @@ public sealed partial class ServicoFrota
                        xml_assinado = @xa, xml_autorizado = @xaut, autorizado_em = @aem
                  WHERE id = @id AND empresa_id = @e AND situacao = 'ABERTO'
                 """, ct,
-                ("ch", chaveFinal), ("pr", N(protocoloFinal)), ("amb", (short)cfg.Ambiente), ("av", cfg.AverbacaoPadrao),
+                ("ch", chaveFinal), ("pr", N(protocoloFinal)), ("amb", (short)cfg.Ambiente), ("av", averbacaoUsada),
                 ("xa", xmlAssinado), ("xaut", xmlAutorizado), ("aem", autorizadoEm), ("id", manifestoId), ("e", empresa));
             if (linhas == 0) throw new ViolacaoRegraException("O manifesto não está mais aberto para gravação.");
             return new ResultadoTransmissaoMdfe(chaveFinal, protocoloFinal, resp.Motivo);
@@ -465,6 +473,194 @@ public sealed partial class ServicoFrota
             return resp.Protocolo ?? resp.Motivo;
         });
     }
+
+    /// <summary>Transmite Carta de Correção (evento 110110) para um CT-e autorizado na SEFAZ.</summary>
+    public async Task<Resultado<int>> CartaCorrecaoCteAsync(
+        long empresa, long cteId, string grupo, string campo, string valor, X509Certificate2 certificado, long usuario,
+        IClienteSefazTms? cliente = null, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaTms, ct) is { } n) return Resultado<int>.Falha(n);
+        var c = await CteAsync(empresa, cteId, ct);
+        if (c is null) return Resultado<int>.Falha("CT-e não encontrado.");
+        if (c.Situacao is "DIGITADO" or "CANCELADO") return Resultado<int>.Falha("Só o CT-e autorizado pode receber carta de correção.");
+        if (string.IsNullOrWhiteSpace(c.Chave)) return Resultado<int>.Falha("O CT-e não possui chave de acesso.");
+
+        var (emitente, _) = await CarregarEmitenteFiscalAsync(empresa, ct);
+        if (emitente is null) return Resultado<int>.Falha("Empresa emitente não encontrada.");
+        var cfg = await ConfiguracaoSefazAsync(empresa, ct);
+        var amb = await _db.EscalarAsync<short?>("SELECT ambiente FROM tms.cte WHERE id = @id AND empresa_id = @e", ct, ("id", cteId), ("e", empresa))
+                  ?? (short)cfg.Ambiente;
+        var seq = await _db.EscalarAsync<int>("SELECT count(*)::int + 1 FROM tms.cte_carta_correcao WHERE cte_id = @id", ct, ("id", cteId));
+
+        string evtAssinado;
+        try
+        {
+            var evt = GeradorXmlSefazTms.GerarEventoCartaCorrecaoCte(emitente.Uf, amb, emitente.Documento, c.Chave, grupo.Trim(), campo.Trim(), valor.Trim(), DateTimeOffset.Now, seq);
+            evtAssinado = GeradorXmlSefazTms.AssinarXml(evt, "infEvento", certificado);
+        }
+        catch (ArgumentException ex) { return Resultado<int>.Falha(ex.Message); }
+
+        using var ownClient = cliente is null ? ClienteSefazTms.Criar(certificado) : null;
+        var cli = cliente ?? ownClient!;
+        RespostaEventoSefaz resp;
+        try { resp = await cli.EnviarEventoCteAsync(emitente.Uf, amb, c.TipoEmissao, evtAssinado, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloCte, cteId, "CCE", amb, c.TipoEmissao, c.TipoEmissao != 1,
+                                             c.Chave, null, ex.Message, null, evtAssinado, null, usuario, ct);
+            return Resultado<int>.Falha(ex.Message);
+        }
+        await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloCte, cteId, "CCE", amb, c.TipoEmissao, c.TipoEmissao != 1,
+                                         c.Chave, resp.CStat, resp.Motivo, resp.Protocolo, evtAssinado, resp.XmlRetorno, usuario, ct);
+        if (!resp.Registrado) return Resultado<int>.Falha($"SEFAZ rejeitou a carta de correção do CT-e (cStat {resp.CStat}): {resp.Motivo}");
+
+        return await Tentar(async () =>
+        {
+            await _db.ExecutarAsync("""
+                INSERT INTO tms.cte_carta_correcao (empresa_id, cte_id, sequencia, grupo, campo, valor, protocolo, enviada_por)
+                VALUES (@e, @id, @s, @g, @c, @v, @pr, @u)
+                """, ct, ("e", empresa), ("id", cteId), ("s", (short)seq), ("g", grupo.Trim()), ("c", campo.Trim()),
+                ("v", valor.Trim()), ("pr", N(resp.Protocolo)), ("u", usuario));
+            return seq;
+        });
+    }
+
+    /// <summary>Transmite o cancelamento (evento 110111) de um MDF-e autorizado e marca o manifesto como CANCELADO.</summary>
+    public async Task<Resultado<string>> CancelarMdfeSefazAsync(
+        long empresa, long manifestoId, string justificativa, X509Certificate2 certificado, long usuario,
+        IClienteSefazTms? cliente = null, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaTms, ct) is { } n) return Resultado<string>.Falha(n);
+        var just = (justificativa ?? "").Trim();
+        if (just.Length < 15) return Resultado<string>.Falha("A justificativa do cancelamento do MDF-e deve ter pelo menos 15 caracteres.");
+        var m = (await ListarManifestosAsync(empresa, DateOnly.MinValue, DateOnly.MaxValue, manifestoId, ct)).FirstOrDefault();
+        if (m is null) return Resultado<string>.Falha("Manifesto não encontrado.");
+        if (m.Situacao != "ABERTO") return Resultado<string>.Falha("Só o manifesto aberto pode ser cancelado na SEFAZ.");
+        if (string.IsNullOrWhiteSpace(m.Chave) || string.IsNullOrWhiteSpace(m.Protocolo))
+            return Resultado<string>.Falha("O manifesto não possui chave e protocolo de autorização na SEFAZ.");
+
+        var (emitente, _) = await CarregarEmitenteFiscalAsync(empresa, ct);
+        if (emitente is null) return Resultado<string>.Falha("Empresa emitente não encontrada.");
+        var cfg = await ConfiguracaoSefazAsync(empresa, ct);
+        var amb = await _db.EscalarAsync<short?>("SELECT ambiente FROM tms.manifesto WHERE id = @id AND empresa_id = @e", ct, ("id", manifestoId), ("e", empresa))
+                  ?? (short)cfg.Ambiente;
+
+        var evt = GeradorXmlSefazTms.GerarEventoCancelamentoMdfe(emitente.Uf, amb, emitente.Documento, m.Chave, m.Protocolo, just, DateTimeOffset.Now);
+        var evtAssinado = GeradorXmlSefazTms.AssinarXml(evt, "infEvento", certificado);
+
+        using var ownClient = cliente is null ? ClienteSefazTms.Criar(certificado) : null;
+        var cli = cliente ?? ownClient!;
+        RespostaEventoSefaz resp;
+        try { resp = await cli.EnviarEventoMdfeAsync(amb, evtAssinado, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloMdfe, manifestoId, "CANCELAMENTO", amb, 1, false,
+                                             m.Chave, null, ex.Message, null, evtAssinado, null, usuario, ct);
+            return Resultado<string>.Falha(ex.Message);
+        }
+        await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloMdfe, manifestoId, "CANCELAMENTO", amb, 1, false,
+                                         m.Chave, resp.CStat, resp.Motivo, resp.Protocolo, evtAssinado, resp.XmlRetorno, usuario, ct);
+        if (!resp.Registrado) return Resultado<string>.Falha($"SEFAZ rejeitou o cancelamento do MDF-e (cStat {resp.CStat}): {resp.Motivo}");
+
+        return await Tentar(async () =>
+        {
+            var linhas = await _db.ExecutarAsync("""
+                UPDATE tms.manifesto SET situacao = 'CANCELADO', protocolo_cancelamento = @pr
+                 WHERE id = @id AND empresa_id = @e AND situacao = 'ABERTO'
+                """, ct, ("pr", N(resp.Protocolo)), ("id", manifestoId), ("e", empresa));
+            if (linhas == 0) throw new ViolacaoRegraException("Não foi possível cancelar o manifesto.");
+            return resp.Protocolo ?? resp.Motivo;
+        });
+    }
+
+    /// <summary>Transmite inclusão de condutor (evento 110114) para um MDF-e aberto autorizado na SEFAZ.</summary>
+    public async Task<Resultado<int>> IncluirCondutorMdfeAsync(
+        long empresa, long manifestoId, string nomeCondutor, string cpfCondutor, X509Certificate2 certificado, long usuario,
+        IClienteSefazTms? cliente = null, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaTms, ct) is { } n) return Resultado<int>.Falha(n);
+        var m = (await ListarManifestosAsync(empresa, DateOnly.MinValue, DateOnly.MaxValue, manifestoId, ct)).FirstOrDefault();
+        if (m is null) return Resultado<int>.Falha("Manifesto não encontrado.");
+        if (m.Situacao != "ABERTO") return Resultado<int>.Falha("Só o manifesto aberto pode receber inclusão de condutor.");
+        if (string.IsNullOrWhiteSpace(m.Chave)) return Resultado<int>.Falha("O manifesto ainda não foi autorizado na SEFAZ.");
+
+        var (emitente, _) = await CarregarEmitenteFiscalAsync(empresa, ct);
+        if (emitente is null) return Resultado<int>.Falha("Empresa emitente não encontrada.");
+        var cfg = await ConfiguracaoSefazAsync(empresa, ct);
+        var amb = await _db.EscalarAsync<short?>("SELECT ambiente FROM tms.manifesto WHERE id = @id AND empresa_id = @e", ct, ("id", manifestoId), ("e", empresa))
+                  ?? (short)cfg.Ambiente;
+        var seq = await _db.EscalarAsync<int>("SELECT count(*)::int + 1 FROM tms.manifesto_condutor WHERE manifesto_id = @id", ct, ("id", manifestoId));
+
+        string evtAssinado;
+        var cpfDig = new string((cpfCondutor ?? "").Where(char.IsAsciiDigit).ToArray());
+        try
+        {
+            var evt = GeradorXmlSefazTms.GerarEventoInclusaoCondutorMdfe(emitente.Uf, amb, emitente.Documento, m.Chave, nomeCondutor.Trim(), cpfDig, DateTimeOffset.Now, seq);
+            evtAssinado = GeradorXmlSefazTms.AssinarXml(evt, "infEvento", certificado);
+        }
+        catch (ArgumentException ex) { return Resultado<int>.Falha(ex.Message); }
+
+        using var ownClient = cliente is null ? ClienteSefazTms.Criar(certificado) : null;
+        var cli = cliente ?? ownClient!;
+        RespostaEventoSefaz resp;
+        try { resp = await cli.EnviarEventoMdfeAsync(amb, evtAssinado, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloMdfe, manifestoId, "CONDUTOR", amb, 1, false,
+                                             m.Chave, null, ex.Message, null, evtAssinado, null, usuario, ct);
+            return Resultado<int>.Falha(ex.Message);
+        }
+        await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloMdfe, manifestoId, "CONDUTOR", amb, 1, false,
+                                         m.Chave, resp.CStat, resp.Motivo, resp.Protocolo, evtAssinado, resp.XmlRetorno, usuario, ct);
+        if (!resp.Registrado) return Resultado<int>.Falha($"SEFAZ rejeitou a inclusão de condutor (cStat {resp.CStat}): {resp.Motivo}");
+
+        return await Tentar(async () =>
+        {
+            await _db.ExecutarAsync("""
+                INSERT INTO tms.manifesto_condutor (empresa_id, manifesto_id, sequencia, nome, cpf, protocolo, incluido_por)
+                VALUES (@e, @id, @s, @nm, @cpf, @pr, @u)
+                """, ct, ("e", empresa), ("id", manifestoId), ("s", (short)seq), ("nm", nomeCondutor.Trim()),
+                ("cpf", cpfDig), ("pr", N(resp.Protocolo)), ("u", usuario));
+            return seq;
+        });
+    }
+
+    /// <summary>Registra o número de averbação do seguro de carga (AT&amp;M, Porto Seguro, Buonny etc.) vinculado ao CT-e.</summary>
+    public async Task<Resultado<long>> RegistrarAverbacaoCteAsync(
+        long empresa, long cteId, string averbadora, string numeroAverbacao, string? protocolo, decimal valorSegurado, long usuario, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaTms, ct) is { } n) return Resultado<long>.Falha(n);
+        var avb = (averbadora ?? "").Trim();
+        var num = (numeroAverbacao ?? "").Trim();
+        if (avb.Length is < 2 or > 60) return Resultado<long>.Falha("Informe o nome da averbadora ou seguradora (2 a 60 caracteres).");
+        if (num.Length is < 3 or > 40) return Resultado<long>.Falha("Informe o número de averbação (3 a 40 caracteres).");
+        if (valorSegurado < 0) return Resultado<long>.Falha("O valor segurado não pode ser negativo.");
+
+        var c = await CteAsync(empresa, cteId, ct);
+        if (c is null) return Resultado<long>.Falha("CT-e não encontrado.");
+        if (c.Situacao == "CANCELADO") return Resultado<long>.Falha("CT-e cancelado não pode receber averbação.");
+
+        return await Tentar(async () =>
+        {
+            var id = await _db.EscalarAsync<long>("""
+                INSERT INTO tms.cte_averbacao (empresa_id, cte_id, averbadora, numero_averbacao, protocolo, valor_segurado, averbada_por)
+                VALUES (@e, @c, @av, @n, @pr, @v, @u)
+                RETURNING id
+                """, ct, ("e", empresa), ("c", cteId), ("av", avb), ("n", num), ("pr", N(protocolo)), ("v", valorSegurado), ("u", usuario));
+            return id;
+        });
+    }
+
+    public async Task<List<RegistroAverbacaoCte>> ListarAverbacoesCteAsync(long empresa, long cteId, long usuario, CancellationToken ct = default)
+        => !await PodeVerAsync(usuario, empresa, ct)
+            ? []
+            : await _db.ListarAsync("""
+                SELECT id, cte_id, averbadora, numero_averbacao, protocolo, valor_segurado, averbada_em
+                  FROM tms.cte_averbacao WHERE empresa_id = @e AND cte_id = @c
+                 ORDER BY averbada_em DESC, id DESC
+                """, r => new RegistroAverbacaoCte(
+                    r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.Texto(4), r.GetDecimal(5), r.GetFieldValue<DateTimeOffset>(6)),
+                ct, ("e", empresa), ("c", cteId));
 
     public async Task<Resultado<(string NomeArquivo, string Xml)>> ObterXmlAutorizadoAsync(
         long empresa, string modelo, long documentoId, long usuario, CancellationToken ct = default)

@@ -137,6 +137,57 @@ public class NfeSefazTests
         Assert.Equal("13526000888", rEvt.Protocolo);
     }
 
+    [Fact]
+    public void Calcula_frete_ipi_e_icms_st_no_xml_da_nfe()
+    {
+        var itens = new[]
+        {
+            new Nfe.ItemNfe("1", "Peca industrial", "84818099", "5401", "UN", 10m, 100m,
+                            AliquotaIcms: 12m, AliquotaPis: 1.65m, AliquotaCofins: 7.60m,
+                            AliquotaIpi: 5m, AliquotaIcmsSt: 18m, MvaSt: 40m),
+        };
+        var dados = new DadosXmlNfe(2, 1, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.FromHours(-3)),
+            "12345678", 1, 77, "VENDA COM ST", 3,
+            new ParteNfe("11222333000181", "Ind Ltda", null, "110042490114", "SP", "3550308", "SAO PAULO"),
+            new ParteNfe("33000167000101", "Cliente Ltda", null, "110042490114", "SP", "3550308", "SAO PAULO"),
+            itens, null, null, "01", Frete: 100m, ModalidadeFrete: 0);
+
+        var (_, xml, tot) = GeradorNfeSefaz.GerarXmlNfe(dados);
+        Assert.Equal(1000m, tot.ValorProdutos);
+        Assert.Equal(100m, tot.Frete);
+        Assert.Equal(50m, tot.Ipi);
+        Assert.Equal(132m, tot.Icms);       // 12% sobre (1000 + 100)
+        // BC ST = (1100 + 50) * 1.40 = 1610; ST = 1610 * 18% - 132 = 289.80 - 132 = 157.80
+        Assert.Equal(157.80m, tot.IcmsSt);
+        Assert.Equal(1307.80m, tot.ValorTotal);
+        Assert.Contains("<ICMS10>", xml);
+        Assert.Contains("<IPITrib>", xml);
+        Assert.Contains("<vFrete>100.00</vFrete>", xml);
+        Assert.Contains("<modFrete>0</modFrete>", xml);
+    }
+
+    [Fact]
+    public void Gera_e_assina_cce_consulta_e_inutilizacao_da_nfe()
+    {
+        using var cert = Certificado();
+        var chave = new string('3', 44);
+
+        var (idCce, xmlCce) = GeradorNfeSefaz.GerarEventoCartaCorrecao(35, 2, "11222333000181", chave, 1, "Correcao do endereco de entrega do destinatario.", DateTimeOffset.Now);
+        Assert.Equal("ID110110" + chave + "01", idCce);
+        Assert.True(GeradorNfeSefaz.VerificarAssinatura(GeradorNfeSefaz.Assinar(xmlCce, "infEvento", cert)));
+
+        var cons = GeradorNfeSefaz.MontarConsSit(2, chave);
+        Assert.Contains("<consSitNFe", cons);
+        Assert.Contains(chave, cons);
+
+        var (idInut, xmlInut) = GeradorNfeSefaz.GerarInutilizacao(35, 2, 2026, "11222333000181", 1, 10, 12, "Salto de numeracao por falha de rede.");
+        Assert.Equal("ID35261122233300018155001000000010000000012", idInut);
+        Assert.True(GeradorNfeSefaz.VerificarAssinatura(GeradorNfeSefaz.Assinar(xmlInut, "infInut", cert)));
+
+        Assert.Contains("Consulta", EndpointsNfeSefaz.UrlServico("SP", 2, 1, EndpointsNfeSefaz.ServicoConsulta).ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Inutilizacao", EndpointsNfeSefaz.UrlServico("SP", 2, 1, EndpointsNfeSefaz.ServicoInutilizacao).ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class ManipuladorSoapFalso(Func<HttpRequestMessage, string> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

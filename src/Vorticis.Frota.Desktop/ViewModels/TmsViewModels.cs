@@ -724,15 +724,67 @@ public partial class CtesViewModel(IContexto contexto) : TmsBase(contexto), View
         Mensagem = $"XML autorizado salvo em: {caminho}";
     });
 
+    [ObservableProperty] private string _justificativaCancelamento = "";
+    [ObservableProperty] private string _cceGrupo = "compl";
+    [ObservableProperty] private string _cceCampo = "xObs";
+    [ObservableProperty] private string _cceValor = "";
+    [ObservableProperty] private string _averbadora = "";
+    [ObservableProperty] private string _numeroAverbacao = "";
+    [ObservableProperty] private string _protocoloAverbacao = "";
+    [ObservableProperty] private string _valorSegurado = "";
+
     [RelayCommand]
     private Task CancelarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
     {
         if (Selecionado?.C is not { } c) { Erros.Add("Selecione o CT-e."); return; }
-        if (!await Contexto.ConfirmarAsync("Cancelar CT-e", $"Cancelar o CT-e {c.Serie}-{c.Numero}? Se ele já foi autorizado, cancele também no emissor da SEFAZ.")) return;
+        if (c.TemXmlAutorizado)
+        {
+            if (JustificativaCancelamento.Trim().Length < 15) { Erros.Add("Informe a justificativa do cancelamento na SEFAZ (mínimo de 15 caracteres)."); return; }
+            if (!await Contexto.ConfirmarAsync("Cancelar CT-e na SEFAZ", $"Transmitir o evento de cancelamento (110111) do CT-e {c.Serie}-{c.Numero} à SEFAZ?")) return;
+            var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+            if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+            using var cert = rc.Valor;
+            var rs = await app.Frota().CancelarCteSefazAsync(empresa, c.Id, JustificativaCancelamento.Trim(), cert, usuario);
+            if (!rs.Sucesso) { MostrarResultado(rs, ""); return; }
+            JustificativaCancelamento = "";
+            await CarregarAsync();
+            Mensagem = $"CT-e {c.Serie}-{c.Numero} cancelado na SEFAZ (protocolo {rs.Valor}).";
+            return;
+        }
+        if (!await Contexto.ConfirmarAsync("Cancelar CT-e", $"Cancelar o CT-e {c.Serie}-{c.Numero}? Se ele já foi autorizado fora do Vorticis, cancele também no emissor da SEFAZ.")) return;
         var r = await app.Frota().CancelarCteAsync(empresa, c.Id, usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         await CarregarAsync();
         Mensagem = $"CT-e {c.Serie}-{c.Numero} cancelado.";
+    }, Permissao.FrotaTms);
+
+    [RelayCommand]
+    private Task CartaCorrecaoAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionado?.C is not { } c) { Erros.Add("Selecione o CT-e."); return; }
+        if (string.IsNullOrWhiteSpace(CceGrupo) || string.IsNullOrWhiteSpace(CceCampo) || string.IsNullOrWhiteSpace(CceValor))
+        { Erros.Add("Informe o grupo, o campo e o novo valor para a carta de correção."); return; }
+        var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+        if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+        using var cert = rc.Valor;
+        var r = await app.Frota().CartaCorrecaoCteAsync(empresa, c.Id, CceGrupo.Trim(), CceCampo.Trim(), CceValor.Trim(), cert, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        CceValor = "";
+        Mensagem = $"Carta de correção nº {r.Valor} registrada na SEFAZ para o CT-e {c.Serie}-{c.Numero}.";
+    }, Permissao.FrotaTms);
+
+    [RelayCommand]
+    private Task RegistrarAverbacaoAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionado?.C is not { } c) { Erros.Add("Selecione o CT-e."); return; }
+        var valor = decimal.TryParse(ValorSegurado.Replace(".", "").Replace(",", "."), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)
+            ? v : c.ValorMercadoria;
+        var r = await app.Frota().RegistrarAverbacaoCteAsync(empresa, c.Id, Averbadora.Trim(), NumeroAverbacao.Trim(),
+                                                             string.IsNullOrWhiteSpace(ProtocoloAverbacao) ? null : ProtocoloAverbacao.Trim(), valor, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        NumeroAverbacao = "";
+        ProtocoloAverbacao = "";
+        Mensagem = $"Averbação registrada no CT-e {c.Serie}-{c.Numero} (será levada automaticamente ao MDF-e).";
     }, Permissao.FrotaTms);
 
     [RelayCommand]
@@ -965,16 +1017,51 @@ public partial class ManifestosViewModel(IContexto contexto) : TmsBase(contexto)
         Mensagem = $"Manifesto {m.Serie}-{m.Numero} encerrado.";
     }, Permissao.FrotaTms);
 
+    [ObservableProperty] private string _justificativaCancelamento = "";
+    [ObservableProperty] private string _condutorNome = "";
+    [ObservableProperty] private string _condutorCpf = "";
+
     [RelayCommand]
     private Task CancelarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
     {
         if (Selecionado?.M is not { } m) { Erros.Add("Selecione o manifesto."); return; }
+        if (m.TemXmlAutorizado)
+        {
+            if (JustificativaCancelamento.Trim().Length < 15) { Erros.Add("Informe a justificativa do cancelamento na SEFAZ (mínimo de 15 caracteres)."); return; }
+            if (!await Contexto.ConfirmarAsync("Cancelar MDF-e na SEFAZ", $"Transmitir o cancelamento (110111) do MDF-e {m.Serie}-{m.Numero} à SEFAZ?")) return;
+            var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+            if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+            using var cert = rc.Valor;
+            var rs = await app.Frota().CancelarMdfeSefazAsync(empresa, m.Id, JustificativaCancelamento.Trim(), cert, usuario);
+            if (!rs.Sucesso) { MostrarResultado(rs, ""); return; }
+            JustificativaCancelamento = "";
+            await NovoAsync();
+            await CarregarAsync();
+            Mensagem = $"Manifesto {m.Serie}-{m.Numero} cancelado na SEFAZ (protocolo {rs.Valor}).";
+            return;
+        }
         if (!await Contexto.ConfirmarAsync("Cancelar manifesto", $"Cancelar o manifesto {m.Serie}-{m.Numero}? Os CT-e sem ocorrência voltam a \"emitido\".")) return;
         var r = await app.Frota().CancelarManifestoAsync(empresa, m.Id, usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         await NovoAsync();
         await CarregarAsync();
         Mensagem = $"Manifesto {m.Serie}-{m.Numero} cancelado.";
+    }, Permissao.FrotaTms);
+
+    [RelayCommand]
+    private Task IncluirCondutorAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionado?.M is not { } m) { Erros.Add("Selecione o manifesto."); return; }
+        if (string.IsNullOrWhiteSpace(CondutorNome) || string.IsNullOrWhiteSpace(CondutorCpf))
+        { Erros.Add("Informe o nome e o CPF do condutor."); return; }
+        var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+        if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+        using var cert = rc.Valor;
+        var r = await app.Frota().IncluirCondutorMdfeAsync(empresa, m.Id, CondutorNome.Trim(), CondutorCpf.Trim(), cert, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        CondutorNome = "";
+        CondutorCpf = "";
+        Mensagem = $"Condutor nº {r.Valor} incluído na SEFAZ no MDF-e {m.Serie}-{m.Numero}.";
     }, Permissao.FrotaTms);
 
     [RelayCommand]

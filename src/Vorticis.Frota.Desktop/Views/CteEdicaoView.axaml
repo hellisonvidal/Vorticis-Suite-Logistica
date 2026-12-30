@@ -111,6 +111,33 @@
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Button Content="Registrar emissão" Command="{Binding EmitirCommand}" />
       </StackPanel>
+      <Expander Header="Eventos na SEFAZ (cancelamento 110111 e carta de correção 110110)" IsExpanded="False">
+        <StackPanel Spacing="6" Margin="4">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBox Text="{Binding JustificativaCancelamento}" Watermark="Justificativa do cancelamento na SEFAZ (mín. 15 caracteres)" Width="360" />
+            <Button Content="Cancelar na SEFAZ" Command="{Binding CancelarCommand}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBox Text="{Binding CceGrupo}" Watermark="Grupo (ex.: compl)" Width="100" />
+            <TextBox Text="{Binding CceCampo}" Watermark="Campo (ex.: xObs)" Width="100" />
+            <TextBox Text="{Binding CceValor}" Watermark="Novo valor corrigido" Width="200" />
+            <Button Content="Enviar CC-e" Command="{Binding CartaCorrecaoCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Expander>
+      <Expander Header="Averbação do seguro de carga" IsExpanded="False">
+        <StackPanel Spacing="6" Margin="4">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBox Text="{Binding Averbadora}" Watermark="Averbadora / seguradora (ex.: AT&amp;M, Porto Seguro)" Width="200" />
+            <TextBox Text="{Binding NumeroAverbacao}" Watermark="Nº de averbação" Width="150" />
+            <TextBox Text="{Binding ProtocoloAverbacao}" Watermark="Protocolo (opcional)" Width="130" />
+            <TextBox Text="{Binding ValorSegurado}" Watermark="Valor segurado (padrão: mercadoria)" Width="140" />
+            <Button Content="Registrar averbação" Command="{Binding RegistrarAverbacaoCommand}" />
+          </StackPanel>
+          <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
+                     Text="O número de averbação registrado no CT-e é levado automaticamente para o grupo de seguro do MDF-e na transmissão à SEFAZ." />
+        </StackPanel>
+      </Expander>
       <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
                  Text="Digite o CT-e, grave e clique em Transmitir à SEFAZ (usa o certificado padrão em Configurações e aciona SVC-RS/SVC-SP em contingência). Se autorizar fora do Vorticis, registre a chave e o protocolo." />
       <c:MensagensView />

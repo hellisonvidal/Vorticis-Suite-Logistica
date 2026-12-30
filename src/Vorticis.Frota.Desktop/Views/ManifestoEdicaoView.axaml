@@ -51,8 +51,21 @@
         <CalendarDatePicker SelectedDate="{Binding Encerramento}" Width="140" />
         <Button Content="Encerrar" Command="{Binding EncerrarCommand}" />
       </StackPanel>
+      <Expander Header="Eventos na SEFAZ (incluir condutor 110114 e cancelamento 110111)" IsExpanded="False">
+        <StackPanel Spacing="6" Margin="4">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBox Text="{Binding CondutorNome}" Watermark="Nome do novo condutor" Width="230" />
+            <TextBox Text="{Binding CondutorCpf}" Watermark="CPF (11 dígitos)" Width="130" />
+            <Button Content="Incluir condutor (110114)" Command="{Binding IncluirCondutorCommand}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBox Text="{Binding JustificativaCancelamento}" Watermark="Justificativa do cancelamento na SEFAZ (mín. 15 caracteres)" Width="360" />
+            <Button Content="Cancelar na SEFAZ (110111)" Command="{Binding CancelarCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Expander>
       <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
-                 Text="Marque os CT-e, grave e transmita o MDF-e à SEFAZ (leva os CIOTs declarados). Ao chegar ao destino, informe a data e clique em Encerrar." />
+                 Text="Marque os CT-e, grave e transmita o MDF-e à SEFAZ (leva os CIOTs declarados e a averbação do seguro). Ao chegar ao destino, informe a data e clique em Encerrar." />
       <c:MensagensView />
     </StackPanel>
     </ScrollViewer>

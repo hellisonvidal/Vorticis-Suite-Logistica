@@ -54,9 +54,20 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
         ("99", "99 – Outros"),
     ];
 
+    private static readonly (int Codigo, string Rotulo)[] ModalidadesFreteLista =
+    [
+        (9, "9 – Sem ocorrência de transporte"),
+        (0, "0 – Por conta do remetente (CIF)"),
+        (1, "1 – Por conta do destinatário (FOB)"),
+        (2, "2 – Por conta de terceiros"),
+        (3, "3 – Próprio por conta do remetente"),
+        (4, "4 – Próprio por conta do destinatário"),
+    ];
+
     public ObservableCollection<ItemNfeLinha> Itens { get; } = [];
     public ObservableCollection<NfeLinha> Notas { get; } = [];
     public IReadOnlyList<string> FormasPagamento { get; } = [.. Formas.Select(f => f.Rotulo)];
+    public IReadOnlyList<string> ModalidadesFrete { get; } = [.. ModalidadesFreteLista.Select(f => f.Rotulo)];
 
     [ObservableProperty] private string _resumoConfiguracao = "Ambiente: Homologação (testes na SEFAZ)";
     [ObservableProperty] private ItemNfeLinha? _itemSelecionado;
@@ -72,6 +83,8 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
     [ObservableProperty] private string _destEmail = "";
     [ObservableProperty] private string _naturezaOperacao = "VENDA DE MERCADORIA";
     [ObservableProperty] private int _formaPagamentoIdx;
+    [ObservableProperty] private int _modalidadeFreteIdx;
+    [ObservableProperty] private decimal? _valorFrete = 0;
     [ObservableProperty] private string _informacoesComplementares = "";
 
     // novo item
@@ -85,9 +98,17 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
     [ObservableProperty] private decimal? _itemAliquotaIcms = 0;
     [ObservableProperty] private decimal? _itemAliquotaPis = 0;
     [ObservableProperty] private decimal? _itemAliquotaCofins = 0;
+    [ObservableProperty] private decimal? _itemAliquotaIpi = 0;
+    [ObservableProperty] private decimal? _itemAliquotaIcmsSt = 0;
+    [ObservableProperty] private decimal? _itemMvaSt = 0;
 
-    // cancelamento
+    // cancelamento, CC-e e inutilização
     [ObservableProperty] private string _justificativa = "";
+    [ObservableProperty] private string _textoCartaCorrecao = "";
+    [ObservableProperty] private int? _inutSerie = 1;
+    [ObservableProperty] private long? _inutNumeroInicial;
+    [ObservableProperty] private long? _inutNumeroFinal;
+    [ObservableProperty] private string _inutJustificativa = "";
 
     public bool PodeEmitir => Contexto.Pode(Permissao.FiscalDocumentosImportar);
     public string TotalItensTexto => $"Total dos itens: R$ {Itens.Sum(i => i.Item.ValorBruto).ToString("N2", CultureInfo.CurrentCulture)}";
@@ -107,6 +128,7 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
             $"Ambiente: {amb} · Série {x.Serie} · Próximo nº {x.ProximoNumero} · CRT {x.Crt} · SVC: {(x.ContingenciaSvcAutomatica ? "automático" : "desligado")} · IBS/CBS: {(x.IncluirIbsCbs ? "ativo" : "desligado")}";
         if (string.IsNullOrWhiteSpace(NaturezaOperacao) || NaturezaOperacao == "VENDA DE MERCADORIA")
             NaturezaOperacao = x.NaturezaOperacao;
+        InutSerie = x.Serie;
 
         var l = await app.Fiscal().Nfe.ListarAsync(empresa, usuario);
         if (!l.Sucesso) { MostrarResultado(l, ""); return; }
@@ -130,7 +152,8 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
             ItemDescricao.Trim(), ItemNcm.Trim(), ItemCfop.Trim(),
             string.IsNullOrWhiteSpace(ItemUnidade) ? "UN" : ItemUnidade.Trim().ToUpperInvariant(),
             ItemQuantidade.Value, ItemValorUnitario.Value,
-            ItemAliquotaIcms ?? 0m, ItemAliquotaPis ?? 0m, ItemAliquotaCofins ?? 0m);
+            ItemAliquotaIcms ?? 0m, ItemAliquotaPis ?? 0m, ItemAliquotaCofins ?? 0m,
+            null, ItemAliquotaIpi ?? 0m, ItemAliquotaIcmsSt ?? 0m, ItemMvaSt ?? 0m);
         Itens.Add(new ItemNfeLinha(item));
         ItemCodigo = (Itens.Count + 1).ToString(CultureInfo.InvariantCulture);
         ItemDescricao = "";
@@ -160,7 +183,9 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
                                 DestUf.Trim().ToUpperInvariant(), DestMunicipioIbge.Trim(), DestMunicipioNome.Trim(),
                                 Email: T(DestEmail));
         var forma = Formas[Math.Clamp(FormaPagamentoIdx, 0, Formas.Length - 1)].Codigo;
-        var pedido = new NovaNfe(dest, [.. Itens.Select(i => i.Item)], T(NaturezaOperacao), T(InformacoesComplementares), forma);
+        var modFrete = ModalidadesFreteLista[Math.Clamp(ModalidadeFreteIdx, 0, ModalidadesFreteLista.Length - 1)].Codigo;
+        var pedido = new NovaNfe(dest, [.. Itens.Select(i => i.Item)], T(NaturezaOperacao), T(InformacoesComplementares),
+                                 forma, ValorFrete ?? 0m, modFrete);
 
         var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
         if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
@@ -171,6 +196,7 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
 
         Itens.Clear();
         ItemCodigo = "1";
+        ValorFrete = 0;
         OnPropertyChanged(nameof(TotalItensTexto));
         await CarregarAsync();
         var nota = r.Valor.Nota;
@@ -199,6 +225,59 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
         Justificativa = "";
         await CarregarAsync();
         Mensagem = $"NF-e {n.Serie}-{n.Numero} cancelada na SEFAZ.";
+    }, Permissao.FiscalDocumentosImportar);
+
+    [RelayCommand]
+    private Task CartaCorrecaoAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.N is not { } n) { Erros.Add("Selecione a NF-e na lista."); return; }
+        if (n.Cancelada) { Erros.Add("NF-e cancelada não pode receber carta de correção."); return; }
+        if (TextoCartaCorrecao.Trim().Length < 15) { Erros.Add("O texto da correção deve ter pelo menos 15 caracteres."); return; }
+
+        var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+        if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+        using var cert = rc.Valor;
+
+        var r = await app.Fiscal().Nfe.CartaCorrecaoAsync(empresa, n.Id, TextoCartaCorrecao.Trim(), cert, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        TextoCartaCorrecao = "";
+        Mensagem = $"Carta de correção nº {r.Valor} registrada na SEFAZ para a NF-e {n.Serie}-{n.Numero}.";
+    }, Permissao.FiscalDocumentosImportar);
+
+    [RelayCommand]
+    private Task ConsultarSituacaoAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.N is not { } n) { Erros.Add("Selecione a NF-e na lista."); return; }
+        var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+        if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+        using var cert = rc.Valor;
+
+        var r = await app.Fiscal().Nfe.ConsultarSituacaoAsync(empresa, n.Id, cert, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        await CarregarAsync();
+        var s = r.Valor;
+        Mensagem = $"SEFAZ ({s.CStat}): {s.Motivo}" + (string.IsNullOrEmpty(s.Protocolo) ? "" : $" · Protocolo {s.Protocolo}");
+    }, Permissao.FiscalDocumentosConsultar);
+
+    [RelayCommand]
+    private Task InutilizarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (InutSerie is null || InutNumeroInicial is not > 0 || InutNumeroFinal is not > 0)
+        { Erros.Add("Informe série, número inicial e número final para inutilizar."); return; }
+        if (InutJustificativa.Trim().Length < 15) { Erros.Add("Informe a justificativa da inutilização (mínimo de 15 caracteres)."); return; }
+        if (!await Contexto.ConfirmarAsync("Inutilizar numeração",
+                $"Inutilizar na SEFAZ os números {InutNumeroInicial} a {InutNumeroFinal} da série {InutSerie}? Essa faixa não poderá mais ser usada.",
+                "Inutilizar", "Voltar")) return;
+
+        var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+        if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+        using var cert = rc.Valor;
+
+        var r = await app.Fiscal().Nfe.InutilizarAsync(empresa, InutSerie.Value, InutNumeroInicial.Value, InutNumeroFinal.Value,
+                                                       InutJustificativa.Trim(), cert, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        InutJustificativa = "";
+        Mensagem = $"Numeração {InutNumeroInicial} a {InutNumeroFinal} (série {InutSerie}) inutilizada na SEFAZ · Protocolo {r.Valor}.";
     }, Permissao.FiscalDocumentosImportar);
 
     [RelayCommand]

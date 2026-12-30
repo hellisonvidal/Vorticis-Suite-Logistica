@@ -136,6 +136,9 @@ public sealed record RespostaEventoSefaz(int CStat, string Motivo, string? Proto
     public bool Registrado => CStat is 135 or 136;
 }
 
+public sealed record RegistroAverbacaoCte(
+    long Id, long CteId, string Averbadora, string NumeroAverbacao, string? Protocolo, decimal ValorSegurado, DateTimeOffset AverbadaEm);
+
 public sealed record RegistroTransmissaoSefaz(
     long Id,
     string Modelo,
@@ -699,6 +702,76 @@ public static class GeradorXmlSefazTms
                         new XElement(ns + "descEvento", "Cancelamento"),
                         new XElement(ns + "nProt", Txt(protocoloAutorizacao, "", 15)),
                         new XElement(ns + "xJust", Txt(justificativa, "Cancelamento solicitado", 255))))));
+        return doc.ToString(SaveOptions.DisableFormatting);
+    }
+
+    public const string CondicaoUsoCartaCorrecaoCte =
+        "A Carta de Correcao e disciplinada pelo Art. 58-B do CONVENIO/SINIEF 06/89: Fica permitida a utilizacao de carta de correcao, para regularizacao de erro ocorrido na emissao de documentos fiscais relativos a prestacao de servico de transporte, desde que o erro nao esteja relacionado com: I - as variaveis que determinam o valor do imposto tais como: base de calculo, aliquota, diferenca de preco, quantidade, valor da prestacao; II - a correcao de dados cadastrais que implique mudanca do emitente, tomador, remetente ou do destinatario; III - a data de emissao ou de saida.";
+
+    /// <summary>Carta de Correção Eletrônica do CT-e 4.00 (evento 110110).</summary>
+    public static string GerarEventoCartaCorrecaoCte(
+        string ufEmitente, int ambiente, string cnpj, string chaveCte, string grupoAlterado, string campoAlterado, string valorAlterado,
+        DateTimeOffset quando, int sequencia = 1)
+    {
+        if (sequencia is < 1 or > 20) throw new ArgumentException("O CT-e aceita no máximo 20 cartas de correção.");
+        if (string.IsNullOrWhiteSpace(grupoAlterado) || string.IsNullOrWhiteSpace(campoAlterado) || string.IsNullOrWhiteSpace(valorAlterado))
+            throw new ArgumentException("Informe o grupo, o campo e o novo valor da correção.");
+        var cOrgao = (CodigosUf.De(ufEmitente) ?? 35).ToString("00", CultureInfo.InvariantCulture);
+        var id = $"ID110110{chaveCte}{sequencia:000}";
+        XNamespace ns = NsCte;
+        var doc = new XElement(ns + "eventoCTe",
+            new XAttribute("versao", "4.00"),
+            new XElement(ns + "infEvento",
+                new XAttribute("Id", id),
+                new XElement(ns + "cOrgao", cOrgao),
+                new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "CNPJ", Dig(cnpj).PadLeft(14, '0')[..14]),
+                new XElement(ns + "chCTe", chaveCte),
+                new XElement(ns + "dhEvento", DataIso(quando)),
+                new XElement(ns + "tpEvento", "110110"),
+                new XElement(ns + "nSeqEvento", sequencia.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "detEvento",
+                    new XAttribute("versaoEvento", "4.00"),
+                    new XElement(ns + "evCCeCTe",
+                        new XElement(ns + "descEvento", "Carta de Correcao"),
+                        new XElement(ns + "infCorrecao",
+                            new XElement(ns + "grupoAlterado", Txt(grupoAlterado, "", 20)),
+                            new XElement(ns + "campoAlterado", Txt(campoAlterado, "", 20)),
+                            new XElement(ns + "valorAlterado", Txt(valorAlterado, "", 500))),
+                        new XElement(ns + "xCondUso", CondicaoUsoCartaCorrecaoCte)))));
+        return doc.ToString(SaveOptions.DisableFormatting);
+    }
+
+    /// <summary>Evento de inclusão de condutor no MDF-e 3.00 (110114), usado em troca de motorista no percurso.</summary>
+    public static string GerarEventoInclusaoCondutorMdfe(
+        string ufEmitente, int ambiente, string cnpj, string chaveMdfe, string nomeCondutor, string cpfCondutor,
+        DateTimeOffset quando, int sequencia = 1)
+    {
+        if (sequencia is < 1 or > 20) throw new ArgumentException("O MDF-e aceita no máximo 20 inclusões de condutor.");
+        var cpf = Dig(cpfCondutor);
+        if (cpf.Length != 11) throw new ArgumentException("CPF do condutor deve ter 11 dígitos.");
+        if (string.IsNullOrWhiteSpace(nomeCondutor)) throw new ArgumentException("Informe o nome do condutor.");
+        var cOrgao = (CodigosUf.De(ufEmitente) ?? 35).ToString("00", CultureInfo.InvariantCulture);
+        var id = $"ID110114{chaveMdfe}{sequencia:000}";
+        XNamespace ns = NsMdfe;
+        var doc = new XElement(ns + "eventoMDFe",
+            new XAttribute("versao", "3.00"),
+            new XElement(ns + "infEvento",
+                new XAttribute("Id", id),
+                new XElement(ns + "cOrgao", cOrgao),
+                new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "CNPJ", Dig(cnpj).PadLeft(14, '0')[..14]),
+                new XElement(ns + "chMDFe", chaveMdfe),
+                new XElement(ns + "dhEvento", DataIso(quando)),
+                new XElement(ns + "tpEvento", "110114"),
+                new XElement(ns + "nSeqEvento", sequencia.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "detEvento",
+                    new XAttribute("versaoEvento", "3.00"),
+                    new XElement(ns + "evIncCondutorMDFe",
+                        new XElement(ns + "descEvento", "Inclusao Condutor"),
+                        new XElement(ns + "condutor",
+                            new XElement(ns + "xNome", Txt(nomeCondutor, "", 60)),
+                            new XElement(ns + "CPF", cpf))))));
         return doc.ToString(SaveOptions.DisableFormatting);
     }
 

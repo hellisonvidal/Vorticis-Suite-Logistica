@@ -37,7 +37,10 @@ public sealed record ItemNfe(
     decimal AliquotaIcms = 0,
     decimal AliquotaPis = 0,
     decimal AliquotaCofins = 0,
-    string? CstOuCsosn = null)
+    string? CstOuCsosn = null,
+    decimal AliquotaIpi = 0,
+    decimal AliquotaIcmsSt = 0,
+    decimal MvaSt = 0)
 {
     public decimal ValorBruto => Math.Round(Quantidade * ValorUnitario, 2, MidpointRounding.AwayFromZero);
 }
@@ -56,7 +59,9 @@ public sealed record DadosXmlNfe(
     IReadOnlyList<ItemNfe> Itens,
     ParametrosIbsCbsFiscal? ParametrosIbsCbs = null,
     string? InformacoesComplementares = null,
-    string FormaPagamento = "01");
+    string FormaPagamento = "01",
+    decimal Frete = 0,
+    int ModalidadeFrete = 9);
 
 public sealed record TotaisGeradosNfe(
     decimal ValorProdutos,
@@ -67,7 +72,10 @@ public sealed record TotaisGeradosNfe(
     decimal Ibs,
     decimal Cbs,
     string? CstIbsCbs,
-    string? ClassTribIbsCbs);
+    string? ClassTribIbsCbs,
+    decimal Ipi = 0,
+    decimal IcmsSt = 0,
+    decimal Frete = 0);
 
 public sealed record RespostaAutorizacaoNfe(
     int CStat,
@@ -93,8 +101,42 @@ public sealed record RespostaEventoNfe(
 }
 
 /// <summary>Endereços oficiais da SEFAZ para NF-e 4.00 (NFeAutorizacao4 e NFeRecepcaoEvento4), incluindo contingência SVC-AN (6) e SVC-RS (7).</summary>
+public sealed record RespostaConsultaNfe(int CStat, string Motivo, string? Protocolo, string XmlRetorno)
+{
+    public bool Autorizada => CStat == 100;
+    public bool Cancelada => CStat is 101 or 151;
+    public bool Denegada => CStat is 110 or 301 or 302;
+}
+
+public sealed record RespostaInutilizacaoNfe(int CStat, string Motivo, string? Protocolo, string XmlRetorno)
+{
+    public bool Inutilizada => CStat == 102;
+}
+
 public static class EndpointsNfeSefaz
 {
+    public const string ServicoConsulta = "ConsultaProtocolo4";
+    public const string ServicoInutilizacao = "Inutilizacao4";
+
+    /// <summary>
+    /// Endereço dos serviços de consulta de situação e de inutilização, derivado do endereço do evento da mesma autorizadora
+    /// (os serviços ficam lado a lado em cada SEFAZ). Confirmar no portal da UF ao ir para produção.
+    /// </summary>
+    public static Uri UrlServico(string uf, int ambiente, int tipoEmissao, string servico)
+    {
+        var url = UrlEvento(uf, ambiente, tipoEmissao).ToString();
+        var consulta = servico == ServicoConsulta;
+        url = System.Text.RegularExpressions.Regex.Replace(url, "recepcaoevento/recepcaoevento4", consulta ? "NfeConsulta/NfeConsulta4" : "nfeinutilizacao/nfeinutilizacao4",
+                                                          System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        url = System.Text.RegularExpressions.Regex.Replace(url, "(R)ecepcao(E)vento4|recepcaoevento4", m =>
+        {
+            var maiusculo = m.Value[0] == 'R';
+            var nome = servico;
+            return maiusculo ? nome : nome.ToLowerInvariant();
+        }, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return new Uri(url);
+    }
+
     public const int EmissaoNormal = 1;
     public const int ContingenciaSvcAn = 6;
     public const int ContingenciaSvcRs = 7;
@@ -305,9 +347,12 @@ public static class GeradorNfeSefaz
             if (Dig(it.Cfop).Length != 4) e.Add(p + "CFOP deve ter 4 dígitos.");
             if (it.Quantidade <= 0) e.Add(p + "quantidade deve ser maior que zero.");
             if (it.ValorUnitario <= 0) e.Add(p + "valor unitário deve ser maior que zero.");
-            if (it.AliquotaIcms is < 0 or > 100 || it.AliquotaPis is < 0 or > 100 || it.AliquotaCofins is < 0 or > 100)
-                e.Add(p + "alíquotas devem estar entre 0% e 100%.");
+            if (it.AliquotaIcms is < 0 or > 100 || it.AliquotaPis is < 0 or > 100 || it.AliquotaCofins is < 0 or > 100
+                || it.AliquotaIpi is < 0 or > 100 || it.AliquotaIcmsSt is < 0 or > 100 || it.MvaSt is < 0 or > 1000)
+                e.Add(p + "alíquotas devem estar entre 0% e 100% (MVA até 1000%).");
         }
+        if (d.Frete < 0) e.Add("Valor do frete não pode ser negativo.");
+        if (d.ModalidadeFrete is not (>= 0 and <= 4 or 9)) e.Add("Modalidade de frete inválida (0 a 4 ou 9).");
         return e;
     }
 
@@ -388,7 +433,7 @@ public static class GeradorNfeSefaz
 
         var simples = d.Crt is 1 or 4;
         var dets = new List<XElement>();
-        decimal totProd = 0m, totBcIcms = 0m, totIcms = 0m, totPis = 0m, totCofins = 0m, totIbsUf = 0m, totIbsMun = 0m, totCbs = 0m;
+        decimal totProd = 0m, totBcIcms = 0m, totIcms = 0m, totPis = 0m, totCofins = 0m, totIbsUf = 0m, totIbsMun = 0m, totCbs = 0m, totIpi = 0m, totBcSt = 0m, totSt = 0m, totFrete = 0m;
         var incluirIbs = d.ParametrosIbsCbs is { IncluirNoXml: true };
 
         for (var i = 0; i < d.Itens.Count; i++)
@@ -396,6 +441,14 @@ public static class GeradorNfeSefaz
             var it = d.Itens[i];
             var vProd = it.ValorBruto;
             totProd += vProd;
+            var brutoTotal = d.Itens.Sum(x => x.ValorBruto);
+            var freteItem = d.Frete <= 0 || brutoTotal <= 0 ? 0m
+                : i == d.Itens.Count - 1 ? R2(d.Frete - totFrete)
+                : R2(d.Frete * vProd / brutoTotal);
+            totFrete += freteItem;
+            var vIpi = it.AliquotaIpi > 0 ? R2(vProd * it.AliquotaIpi / 100m) : 0m;
+            totIpi += vIpi;
+            var baseIcms = vProd + freteItem;
 
             XElement icmsGrupo;
             if (simples)
@@ -405,14 +458,34 @@ public static class GeradorNfeSefaz
             }
             else if (it.AliquotaIcms > 0)
             {
-                var vIcms = R2(vProd * it.AliquotaIcms / 100m);
-                totBcIcms += vProd;
+                var vIcms = R2(baseIcms * it.AliquotaIcms / 100m);
+                totBcIcms += baseIcms;
                 totIcms += vIcms;
+                if (it.AliquotaIcmsSt > 0)
+                {
+                    var bcSt = R2((baseIcms + vIpi) * (1m + it.MvaSt / 100m));
+                    var vSt = Math.Max(0m, R2(bcSt * it.AliquotaIcmsSt / 100m) - vIcms);
+                    totBcSt += bcSt;
+                    totSt += vSt;
+                    icmsGrupo = E("ICMS10",
+                        E("orig", "0"),
+                        E("CST", "10"),
+                        E("modBC", "3"),
+                        E("vBC", F2(baseIcms)),
+                        E("pICMS", F4(it.AliquotaIcms)),
+                        E("vICMS", F2(vIcms)),
+                        E("modBCST", "4"),
+                        E("pMVAST", F4(it.MvaSt)),
+                        E("vBCST", F2(bcSt)),
+                        E("pICMSST", F4(it.AliquotaIcmsSt)),
+                        E("vICMSST", F2(vSt)));
+                }
+                else
                 icmsGrupo = E("ICMS00",
                     E("orig", "0"),
                     E("CST", "00"),
                     E("modBC", "3"),
-                    E("vBC", F2(vProd)),
+                    E("vBC", F2(baseIcms)),
                     E("pICMS", F4(it.AliquotaIcms)),
                     E("vICMS", F2(vIcms)));
             }
@@ -470,35 +543,38 @@ public static class GeradorNfeSefaz
                     E("uTrib", und),
                     E("qTrib", F4(it.Quantidade)),
                     E("vUnTrib", F4(it.ValorUnitario)),
+                    freteItem > 0 ? E("vFrete", F2(freteItem)) : null,
                     E("indTot", "1")),
                 E("imposto",
                     E("ICMS", icmsGrupo),
+                    vIpi > 0 ? E("IPI", E("cEnq", "999"), E("IPITrib", E("CST", "50"), E("vBC", F2(vProd)), E("pIPI", F4(it.AliquotaIpi)), E("vIPI", F2(vIpi)))) : null,
                     E("PIS", pisGrupo),
                     E("COFINS", cofinsGrupo),
                     ibsEl)));
         }
 
+        var totNf = totProd + totFrete + totIpi + totSt;
         var totalEl = E("total",
             E("ICMSTot",
                 E("vBC", F2(totBcIcms)),
                 E("vICMS", F2(totIcms)),
                 E("vICMSDeson", "0.00"),
                 E("vFCP", "0.00"),
-                E("vBCST", "0.00"),
-                E("vST", "0.00"),
+                E("vBCST", F2(totBcSt)),
+                E("vST", F2(totSt)),
                 E("vFCPST", "0.00"),
                 E("vFCPSTRet", "0.00"),
                 E("vProd", F2(totProd)),
-                E("vFrete", "0.00"),
+                E("vFrete", F2(totFrete)),
                 E("vSeg", "0.00"),
                 E("vDesc", "0.00"),
                 E("vII", "0.00"),
-                E("vIPI", "0.00"),
+                E("vIPI", F2(totIpi)),
                 E("vIPIDevol", "0.00"),
                 E("vPIS", F2(totPis)),
                 E("vCOFINS", F2(totCofins)),
                 E("vOutro", "0.00"),
-                E("vNF", F2(totProd))),
+                E("vNF", F2(totNf))),
             incluirIbs
                 ? E("IBSCBSTot",
                     E("vBCIBSCBS", F2(totProd)),
@@ -516,14 +592,14 @@ public static class GeradorNfeSefaz
             ide, emit, dest);
         foreach (var det in dets) infNfe.Add(det);
         infNfe.Add(totalEl);
-        infNfe.Add(E("transp", E("modFrete", "9")));
-        infNfe.Add(E("pag", E("detPag", E("tPag", tPag), E("vPag", F2(totProd)))));
+        infNfe.Add(E("transp", E("modFrete", (d.ModalidadeFrete is >= 0 and <= 4 or 9 ? d.ModalidadeFrete : 9).ToString(CultureInfo.InvariantCulture))));
+        infNfe.Add(E("pag", E("detPag", E("tPag", tPag), E("vPag", F2(totNf)))));
         if (Opt(d.InformacoesComplementares, 5000) is { } infCpl)
             infNfe.Add(E("infAdic", E("infCpl", infCpl)));
 
         var nfe = new XElement(ns + "NFe", infNfe);
-        var totais = new TotaisGeradosNfe(totProd, totProd, totIcms, totPis, totCofins, totIbsUf + totIbsMun, totCbs,
-                                          incluirIbs ? d.ParametrosIbsCbs!.Cst : null, incluirIbs ? d.ParametrosIbsCbs!.ClassTrib : null);
+        var totais = new TotaisGeradosNfe(totProd, totNf, totIcms, totPis, totCofins, totIbsUf + totIbsMun, totCbs,
+                                          incluirIbs ? d.ParametrosIbsCbs!.Cst : null, incluirIbs ? d.ParametrosIbsCbs!.ClassTrib : null, totIpi, totSt, totFrete);
         return (chave, nfe.ToString(SaveOptions.DisableFormatting), totais);
     }
 
@@ -582,6 +658,105 @@ public static class GeradorNfeSefaz
                     new XElement(ns + "nProt", prot),
                     new XElement(ns + "xJust", just))));
         return (id, evento.ToString(SaveOptions.DisableFormatting));
+    }
+
+    /// <summary>Carta de Correção Eletrônica (110110) da NF-e; só corrige dados que não alterem valores, destinatário ou datas.</summary>
+    public static (string Id, string XmlEvento) GerarEventoCartaCorrecao(
+        int codigoUf, int ambiente, string cnpjEmitente, string chaveNfe, int sequencia, string correcao, DateTimeOffset dataHora)
+    {
+        var chave = Dig(chaveNfe);
+        if (chave.Length != 44) throw new ArgumentException("A chave de acesso da NF-e deve ter 44 dígitos.");
+        var cnpj = Dig(cnpjEmitente);
+        if (cnpj.Length != 14) throw new ArgumentException("CNPJ do emitente inválido.");
+        if (sequencia is < 1 or > 20) throw new ArgumentException("A NF-e aceita no máximo 20 cartas de correção.");
+        var texto = Txt(correcao, "", 1000);
+        if (texto.Length < 15) throw new ArgumentException("O texto da correção deve ter pelo menos 15 caracteres.");
+
+        XNamespace ns = Ns;
+        var id = $"ID110110{chave}{sequencia:00}";
+        var evento = new XElement(ns + "evento",
+            new XAttribute("versao", "1.00"),
+            new XElement(ns + "infEvento",
+                new XAttribute("Id", id),
+                new XElement(ns + "cOrgao", codigoUf.ToString("00", CultureInfo.InvariantCulture)),
+                new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "CNPJ", cnpj),
+                new XElement(ns + "chNFe", chave),
+                new XElement(ns + "dhEvento", DataIso(dataHora)),
+                new XElement(ns + "tpEvento", "110110"),
+                new XElement(ns + "nSeqEvento", sequencia.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "verEvento", "1.00"),
+                new XElement(ns + "detEvento",
+                    new XAttribute("versao", "1.00"),
+                    new XElement(ns + "descEvento", "Carta de Correcao"),
+                    new XElement(ns + "xCorrecao", texto),
+                    new XElement(ns + "xCondUso", CondicaoUsoCartaCorrecao))));
+        return (id, evento.ToString(SaveOptions.DisableFormatting));
+    }
+
+    public const string CondicaoUsoCartaCorrecao =
+        "A Carta de Correcao e disciplinada pelo paragrafo 1o-A do art. 7o do Convenio S/N, de 15 de dezembro de 1970 e pode ser utilizada para regularizacao de erro ocorrido na emissao de documento fiscal, desde que o erro nao esteja relacionado com: I - as variaveis que determinam o valor do imposto tais como: base de calculo, aliquota, diferenca de preco, quantidade, valor da operacao ou da prestacao; II - a correcao de dados cadastrais que implique mudanca do remetente ou do destinatario; III - a data de emissao ou de saida.";
+
+    /// <summary>Consulta de situação da NF-e pela chave de acesso (consSitNFe 4.00).</summary>
+    public static string MontarConsSit(int ambiente, string chaveNfe)
+    {
+        var chave = Dig(chaveNfe);
+        if (chave.Length != 44) throw new ArgumentException("A chave de acesso da NF-e deve ter 44 dígitos.");
+        XNamespace ns = Ns;
+        return new XElement(ns + "consSitNFe", new XAttribute("versao", "4.00"),
+            new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+            new XElement(ns + "xServ", "CONSULTAR"),
+            new XElement(ns + "chNFe", chave)).ToString(SaveOptions.DisableFormatting);
+    }
+
+    /// <summary>Pedido de inutilização de faixa de numeração (inutNFe 4.00); o Id segue "ID" + UF + ano + CNPJ + modelo + série + faixa.</summary>
+    public static (string Id, string XmlInutilizacao) GerarInutilizacao(
+        int codigoUf, int ambiente, int ano, string cnpjEmitente, int serie, long numeroInicial, long numeroFinal, string justificativa)
+    {
+        var cnpj = Dig(cnpjEmitente);
+        if (cnpj.Length != 14) throw new ArgumentException("CNPJ do emitente inválido.");
+        if (serie is < 0 or > 999) throw new ArgumentException("Série inválida.");
+        if (numeroInicial < 1 || numeroFinal < numeroInicial || numeroFinal > 999_999_999)
+            throw new ArgumentException("Faixa de numeração inválida.");
+        var just = Txt(justificativa, "", 255);
+        if (just.Length < 15) throw new ArgumentException("A justificativa da inutilização deve ter pelo menos 15 caracteres.");
+
+        XNamespace ns = Ns;
+        var ano2 = (ano % 100).ToString("00", CultureInfo.InvariantCulture);
+        var id = $"ID{codigoUf:00}{ano2}{cnpj}{ModeloNfe}{serie:000}{numeroInicial:000000000}{numeroFinal:000000000}";
+        var xml = new XElement(ns + "inutNFe", new XAttribute("versao", "4.00"),
+            new XElement(ns + "infInut", new XAttribute("Id", id),
+                new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "xServ", "INUTILIZAR"),
+                new XElement(ns + "cUF", codigoUf.ToString("00", CultureInfo.InvariantCulture)),
+                new XElement(ns + "ano", ano2),
+                new XElement(ns + "CNPJ", cnpj),
+                new XElement(ns + "mod", ModeloNfe),
+                new XElement(ns + "serie", serie.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "nNFIni", numeroInicial.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "nNFFin", numeroFinal.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "xJust", just)));
+        return (id, xml.ToString(SaveOptions.DisableFormatting));
+    }
+
+    public static RespostaConsultaNfe LerRetornoConsulta(string xmlSoap)
+    {
+        var raiz = XDocument.Parse(xmlSoap);
+        var ret = raiz.Descendants().FirstOrDefault(e => e.Name.LocalName == "retConsSitNFe")
+                  ?? throw new ErroComunicacaoSefaz("Resposta da SEFAZ sem retConsSitNFe.");
+        var infProt = ret.Descendants().FirstOrDefault(e => e.Name.LocalName == "infProt");
+        var nProt = TextoEl(infProt, "nProt");
+        return new RespostaConsultaNfe(NumEl(ret, "cStat"), TextoEl(ret, "xMotivo"), string.IsNullOrEmpty(nProt) ? null : nProt, xmlSoap);
+    }
+
+    public static RespostaInutilizacaoNfe LerRetornoInutilizacao(string xmlSoap)
+    {
+        var raiz = XDocument.Parse(xmlSoap);
+        var ret = raiz.Descendants().FirstOrDefault(e => e.Name.LocalName == "retInutNFe")
+                  ?? throw new ErroComunicacaoSefaz("Resposta da SEFAZ sem retInutNFe.");
+        var inf = ret.Descendants().FirstOrDefault(e => e.Name.LocalName == "infInut");
+        var nProt = TextoEl(inf, "nProt");
+        return new RespostaInutilizacaoNfe(NumEl(inf, "cStat"), TextoEl(inf, "xMotivo"), string.IsNullOrEmpty(nProt) ? null : nProt, xmlSoap);
     }
 
     public static string MontarEnvEvento(string idLote, string xmlEventoAssinado)
@@ -690,6 +865,8 @@ public interface IClienteNfeSefaz
 {
     Task<RespostaAutorizacaoNfe> AutorizarAsync(string uf, int ambiente, int tipoEmissao, string xmlEnviNfe, CancellationToken ct = default);
     Task<RespostaEventoNfe> EnviarEventoAsync(string uf, int ambiente, int tipoEmissao, string xmlEnvEvento, CancellationToken ct = default);
+    Task<RespostaConsultaNfe> ConsultarSituacaoAsync(string uf, int ambiente, int tipoEmissao, string xmlConsSit, CancellationToken ct = default);
+    Task<RespostaInutilizacaoNfe> InutilizarAsync(string uf, int ambiente, string xmlInutilizacaoAssinado, CancellationToken ct = default);
 }
 
 /// <summary>Cliente SOAP 1.2 (TLS mútuo com certificado ICP-Brasil) para autorização síncrona e eventos da NF-e 4.00 na SEFAZ.</summary>
@@ -719,6 +896,22 @@ public sealed class ClienteNfeSefaz(HttpClient http, bool ownsHttp = false) : IC
         var corpo = new XElement(XName.Get("nfeDadosMsg", NsWsdlEvt), XElement.Parse(xmlEnvEvento));
         var ret = await PostarAsync(url, NsWsdlEvt + "/nfeRecepcaoEvento", corpo, ct);
         return GeradorNfeSefaz.LerRetornoEvento(ret);
+    }
+
+    public async Task<RespostaConsultaNfe> ConsultarSituacaoAsync(string uf, int ambiente, int tipoEmissao, string xmlConsSit, CancellationToken ct = default)
+    {
+        const string ns = "http://www.portalfiscal.inf.br/nfe/wsdl/NFeConsultaProtocolo4";
+        var url = EndpointsNfeSefaz.UrlServico(uf, ambiente, tipoEmissao, EndpointsNfeSefaz.ServicoConsulta);
+        var ret = await PostarAsync(url, ns + "/nfeConsultaNF", new XElement(XName.Get("nfeDadosMsg", ns), XElement.Parse(xmlConsSit)), ct);
+        return GeradorNfeSefaz.LerRetornoConsulta(ret);
+    }
+
+    public async Task<RespostaInutilizacaoNfe> InutilizarAsync(string uf, int ambiente, string xmlInutilizacaoAssinado, CancellationToken ct = default)
+    {
+        const string ns = "http://www.portalfiscal.inf.br/nfe/wsdl/NFeInutilizacao4";
+        var url = EndpointsNfeSefaz.UrlServico(uf, ambiente, EndpointsNfeSefaz.EmissaoNormal, EndpointsNfeSefaz.ServicoInutilizacao);
+        var ret = await PostarAsync(url, ns + "/nfeInutilizacaoNF", new XElement(XName.Get("nfeDadosMsg", ns), XElement.Parse(xmlInutilizacaoAssinado)), ct);
+        return GeradorNfeSefaz.LerRetornoInutilizacao(ret);
     }
 
     private async Task<string> PostarAsync(Uri url, string acao, XElement corpo, CancellationToken ct)

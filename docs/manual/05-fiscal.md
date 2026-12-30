@@ -83,11 +83,16 @@ A tela abre como **consulta**: escolha o **Período** e clique em **Consultar**.
 
 **Emitir uma NF-e**
 1. Em **Nova NF-e**, preencha os dados do destinatário (CPF/CNPJ, nome, UF, código IBGE e nome do município; inscrição estadual e e-mail se houver), a natureza da operação e a forma de pagamento.
-2. Informe cada produto ou item (código, descrição, **NCM** de 8 dígitos, **CFOP** de 4 dígitos, unidade, quantidade, valor unitário e, no Regime Normal, as alíquotas de ICMS, PIS e COFINS) e clique em **Incluir item**.
+2. Informe cada produto ou item (código, descrição, **NCM** de 8 dígitos, **CFOP** de 4 dígitos, unidade, quantidade, valor unitário e, no Regime Normal, as alíquotas de **ICMS**, **PIS**, **COFINS**, **IPI**, **ICMS-ST** e **MVA**) e clique em **Incluir item**. Se houver transporte, informe a modalidade e o valor do **frete** (rateado entre os itens e somado ao total da nota).
 3. Clique em **Emitir NF-e na SEFAZ** e confirme o certificado. Se a SEFAZ da UF estiver fora do ar e a contingência automática estiver ligada, o envio passa para a **SVC-AN** ou **SVC-RS** automaticamente.
 4. Autorizada (`cStat 100`), a nota aparece em **Notas emitidas**, o próximo número da série avança e o XML (`nfeProc`) já é **escriturado** no Fiscal (livros, duplicatas, apurações e contabilização). Se for rejeitada, o motivo da SEFAZ é mostrado e o número não é consumido.
 
-**Cancelar e exportar XML:** para cancelar, selecione a nota, abra **Cancelar a nota selecionada (evento 110111)**, escreva a justificativa (mínimo de 15 caracteres) e clique em **Cancelar NF-e** (cancela na SEFAZ e no Fiscal). **Salvar XML (nfeProc)** grava o arquivo autorizado em disco.
+**Consultar, corrigir, cancelar e inutilizar**
+- **Consultar na SEFAZ:** consulta a situação atual da nota selecionada pela chave de acesso. Se a nota tiver sido cancelada fora do sistema, o Vorticis atualiza a situação dela e a retira da escrituração.
+- **Cancelar NF-e (110111):** abra **Eventos e inutilização**, informe a justificativa (mínimo de 15 caracteres) e clique em **Cancelar NF-e** (cancela na SEFAZ e no Fiscal).
+- **Carta de Correção – CC-e (110110):** no mesmo painel, escreva o texto da correção (mínimo de 15 caracteres; até 20 por nota) e clique em **Enviar CC-e**. Não altera valores, impostos, destinatário nem datas.
+- **Inutilizar faixa:** quando uma numeração da série for pulada sem uso, informe série, número inicial, número final e justificativa (mínimo de 15 caracteres) e clique em **Inutilizar faixa**. Números já autorizados não podem ser inutilizados.
+- **Salvar XML (nfeProc):** grava o arquivo autorizado em disco.
 
 ### Emissão de NFS-e (Emissor Nacional)
 

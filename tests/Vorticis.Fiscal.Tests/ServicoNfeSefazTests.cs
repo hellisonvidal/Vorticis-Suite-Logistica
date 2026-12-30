@@ -14,6 +14,8 @@ internal sealed class ClienteNfeSefazFalso : IClienteNfeSefaz
     public bool FalharEmissaoNormal { get; set; }
     public int CStatAutorizacao { get; set; } = 100;
     public int CStatEvento { get; set; } = 135;
+    public int CStatConsulta { get; set; } = 100;
+    public int CStatInutilizacao { get; set; } = 102;
 
     public Task<RespostaAutorizacaoNfe> AutorizarAsync(string uf, int ambiente, int tipoEmissao, string xmlEnviNfe, CancellationToken ct = default)
     {
@@ -34,9 +36,17 @@ internal sealed class ClienteNfeSefazFalso : IClienteNfeSefaz
     public Task<RespostaEventoNfe> EnviarEventoAsync(string uf, int ambiente, int tipoEmissao, string xmlEnvEvento, CancellationToken ct = default)
     {
         Eventos.Add(xmlEnvEvento);
-        return Task.FromResult(new RespostaEventoNfe(CStatEvento, CStatEvento == 135 ? "Evento registrado e vinculado a NF-e" : "Rejeicao no cancelamento",
+        return Task.FromResult(new RespostaEventoNfe(CStatEvento, CStatEvento == 135 ? "Evento registrado e vinculado a NF-e" : "Rejeicao no evento",
                                                      "135260000099999", "<retEvento/>", "<retEnvEvento/>"));
     }
+
+    public Task<RespostaConsultaNfe> ConsultarSituacaoAsync(string uf, int ambiente, int tipoEmissao, string xmlConsSit, CancellationToken ct = default)
+        => Task.FromResult(new RespostaConsultaNfe(CStatConsulta, CStatConsulta == 101 ? "Cancelamento de NF-e homologado" : "Autorizado o uso da NF-e",
+                                                   "135260000077777", "<retConsSitNFe/>"));
+
+    public Task<RespostaInutilizacaoNfe> InutilizarAsync(string uf, int ambiente, string xmlInutilizacaoAssinado, CancellationToken ct = default)
+        => Task.FromResult(new RespostaInutilizacaoNfe(CStatInutilizacao, CStatInutilizacao == 102 ? "Inutilizacao de numero homologado" : "Rejeicao na inutilizacao",
+                                                       "135260000066666", "<retInutNFe/>"));
 }
 
 public class ServicoNfeSefazTests(BancoDeTeste db) : IClassFixture<BancoDeTeste>
@@ -110,5 +120,39 @@ public class ServicoNfeSefazTests(BancoDeTeste db) : IClassFixture<BancoDeTeste>
         Assert.True(okSvc.Valor.UsouContingenciaSvc);
         Assert.Equal(EndpointsNfeSefaz.ContingenciaSvcAn, okSvc.Valor.Nota.TipoEmissao);
         Assert.Equal([1, 6], sefazSvc.Envios.Select(e => e.TipoEmissao));
+    }
+
+    [Fact]
+    public async Task Carta_correcao_consulta_e_inutilizacao_da_nfe()
+    {
+        BancoDeTeste.ExigirBanco();
+        var ct = TestContext.Current.CancellationToken;
+        var empresa = await db.CriarEmpresaAsync("55443322000105");
+        var admin = await db.AdminAsync();
+        var fiscal = db.App.Fiscal();
+        using var cert = Certificado();
+        var sefaz = new ClienteNfeSefazFalso();
+
+        var em = await fiscal.Nfe.EmitirAsync(empresa, Pedido(1000m), cert, admin, sefaz, ct);
+        Assert.True(em.Sucesso, string.Join("; ", em.Erros));
+        var nota = em.Valor.Nota;
+
+        // Carta de correção (110110)
+        var cce = await fiscal.Nfe.CartaCorrecaoAsync(empresa, nota.Id, "Correcao do endereco de entrega do destinatario.", cert, admin, sefaz, ct);
+        Assert.True(cce.Sucesso, string.Join("; ", cce.Erros));
+        Assert.Equal(1, cce.Valor);
+
+        // Inutilização de faixa livre (10..15) funciona; faixa que inclui o nº 1 autorizado falha
+        Assert.False((await fiscal.Nfe.InutilizarAsync(empresa, 1, 1, 5, "Tentativa sobre numero ja emitido.", cert, admin, sefaz, ct)).Sucesso);
+        var inut = await fiscal.Nfe.InutilizarAsync(empresa, 1, 10, 15, "Salto de numeracao por falha de comunicacao.", cert, admin, sefaz, ct);
+        Assert.True(inut.Sucesso, string.Join("; ", inut.Erros));
+        Assert.Single((await fiscal.Nfe.ListarInutilizacoesAsync(empresa, admin, ct)).Valor);
+
+        // Consulta retornando 101 sincroniza o cancelamento localmente e no Fiscal
+        sefaz.CStatConsulta = 101;
+        var cons = await fiscal.Nfe.ConsultarSituacaoAsync(empresa, nota.Id, cert, admin, sefaz, ct);
+        Assert.True(cons.Sucesso);
+        Assert.True(cons.Valor.Cancelada);
+        Assert.True(Assert.Single((await fiscal.Nfe.ListarAsync(empresa, admin, ct: ct)).Valor).Cancelada);
     }
 }

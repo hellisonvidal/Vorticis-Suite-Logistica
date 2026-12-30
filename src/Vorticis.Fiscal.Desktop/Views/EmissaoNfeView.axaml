@@ -53,13 +53,21 @@
                   <TextBlock Text="V. unit." VerticalAlignment="Center" />
                   <NumericUpDown Value="{Binding ItemValorUnitario}" Minimum="0" FormatString="N2" Width="120" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="ICMS (%)" VerticalAlignment="Center" />
-                  <NumericUpDown Value="{Binding ItemAliquotaIcms}" Minimum="0" Maximum="100" FormatString="0.00" Width="105" />
+                  <NumericUpDown Value="{Binding ItemAliquotaIcms}" Minimum="0" Maximum="100" FormatString="0.00" Width="95" />
                   <TextBlock Text="PIS (%)" VerticalAlignment="Center" />
-                  <NumericUpDown Value="{Binding ItemAliquotaPis}" Minimum="0" Maximum="100" FormatString="0.00" Width="105" />
+                  <NumericUpDown Value="{Binding ItemAliquotaPis}" Minimum="0" Maximum="100" FormatString="0.00" Width="95" />
                   <TextBlock Text="COFINS (%)" VerticalAlignment="Center" />
-                  <NumericUpDown Value="{Binding ItemAliquotaCofins}" Minimum="0" Maximum="100" FormatString="0.00" Width="105" />
+                  <NumericUpDown Value="{Binding ItemAliquotaCofins}" Minimum="0" Maximum="100" FormatString="0.00" Width="95" />
+                  <TextBlock Text="IPI (%)" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding ItemAliquotaIpi}" Minimum="0" Maximum="100" FormatString="0.00" Width="95" />
+                  <TextBlock Text="ICMS-ST (%)" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding ItemAliquotaIcmsSt}" Minimum="0" Maximum="100" FormatString="0.00" Width="95" />
+                  <TextBlock Text="MVA (%)" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding ItemMvaSt}" Minimum="0" Maximum="1000" FormatString="0.00" Width="95" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button Content="Incluir item" Command="{Binding IncluirItemCommand}" IsEnabled="{Binding PodeEmitir}" />
                   <Button Content="Remover item" Command="{Binding RemoverItemCommand}" IsEnabled="{Binding PodeEmitir}" />
                   <TextBlock Text="{Binding TotalItensTexto}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
@@ -79,22 +87,43 @@
               </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Frete" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding ModalidadesFrete}" SelectedIndex="{Binding ModalidadeFreteIdx}" Width="240" />
+              <TextBlock Text="Valor frete (R$)" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding ValorFrete}" Minimum="0" FormatString="N2" Width="120" />
               <TextBlock Text="Informações complementares" VerticalAlignment="Center" />
-              <TextBox Text="{Binding InformacoesComplementares}" Width="480" Watermark="Opcional (sai nos dados adicionais da NF-e)" />
+              <TextBox Text="{Binding InformacoesComplementares}" Width="280" Watermark="Opcional" />
               <Button Content="Emitir NF-e na SEFAZ" Classes="accent" Command="{Binding EmitirCommand}" IsEnabled="{Binding PodeEmitir}" />
             </StackPanel>
           </StackPanel>
         </Expander>
-        <Expander Header="Cancelar a nota selecionada (evento 110111)" IsExpanded="False">
-          <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
-            <TextBox Text="{Binding Justificativa}" Watermark="Justificativa do cancelamento (mínimo de 15 caracteres)" Width="460" />
-            <Button Content="Cancelar NF-e" Command="{Binding CancelarCommand}" IsEnabled="{Binding PodeEmitir}" />
+        <Expander Header="Eventos e inutilização (cancelamento, CC-e e numeração)" IsExpanded="False">
+          <StackPanel Spacing="6" Margin="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding Justificativa}" Watermark="Justificativa do cancelamento (mínimo de 15 caracteres)" Width="460" />
+              <Button Content="Cancelar NF-e (110111)" Command="{Binding CancelarCommand}" IsEnabled="{Binding PodeEmitir}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding TextoCartaCorrecao}" Watermark="Texto da Carta de Correção — CC-e (mínimo de 15 caracteres)" Width="460" />
+              <Button Content="Enviar CC-e (110110)" Command="{Binding CartaCorrecaoCommand}" IsEnabled="{Binding PodeEmitir}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="Inutilizar · Série" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding InutSerie}" Minimum="0" Maximum="999" FormatString="0" Width="80" />
+              <TextBlock Text="De" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding InutNumeroInicial}" Minimum="1" FormatString="0" Width="110" />
+              <TextBlock Text="Até" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding InutNumeroFinal}" Minimum="1" FormatString="0" Width="110" />
+              <TextBox Text="{Binding InutJustificativa}" Watermark="Justificativa da inutilização (mín. 15 caracteres)" Width="260" />
+              <Button Content="Inutilizar faixa" Command="{Binding InutilizarCommand}" IsEnabled="{Binding PodeEmitir}" />
+            </StackPanel>
           </StackPanel>
         </Expander>
       </StackPanel>
     </ScrollViewer>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,6">
       <TextBlock Text="Notas emitidas" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Content="Consultar na SEFAZ" Command="{Binding ConsultarSituacaoCommand}" />
       <Button Content="Salvar XML (nfeProc)" Command="{Binding SalvarXmlCommand}" />
     </StackPanel>
     <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Notas}" SelectedItem="{Binding Selecionada}" IsReadOnly="True" AutoGenerateColumns="False">

@@ -299,6 +299,14 @@ public class SefazTmsIntegracaoTests(BancoDeTeste db) : IClassFixture<BancoDeTes
         await db.EscalarAsync<long>("WITH x AS (INSERT INTO tms.ciot_cte (ciot_id, cte_id) VALUES (@c, @t) RETURNING 1) SELECT count(*) FROM x",
                                     ("c", ciotId), ("t", cte.Id));
 
+        var cceCte = await svc.CartaCorrecaoCteAsync(empresa, cte.Id, "compl", "xObs", "Entrega no portao lateral", cert, adm, falso, ct);
+        Assert.True(cceCte.Sucesso, string.Join(" ", cceCte.Erros));
+        Assert.Equal(1, cceCte.Valor);
+
+        var avb = await svc.RegistrarAverbacaoCteAsync(empresa, cte.Id, "AT&M", "AVB-CTE-2026", "PROT-AVB-1", 50_000m, adm, ct);
+        Assert.True(avb.Sucesso, string.Join(" ", avb.Erros));
+        Assert.Single(await svc.ListarAverbacoesCteAsync(empresa, cte.Id, adm, ct));
+
         var man = await svc.GravarManifestoAsync(empresa, new Manifesto(0, 1, 0, new DateOnly(2026, 6, 1), "SP", "RJ", "MG", vei, mot, null, null, "ABERTO", null, null, [cte.Id]), adm, ct);
         Assert.True(man.Sucesso, string.Join(" ", man.Erros));
 
@@ -308,6 +316,11 @@ public class SefazTmsIntegracaoTests(BancoDeTeste db) : IClassFixture<BancoDeTes
         Assert.Contains("<infCIOT>", falso.MdfesEnviados[0].Xml);
         Assert.Contains("<valePed>", falso.MdfesEnviados[0].Xml);
         Assert.Contains("<seg>", falso.MdfesEnviados[0].Xml);
+        Assert.Contains("<nAver>AVB-CTE-2026</nAver>", falso.MdfesEnviados[0].Xml);
+
+        var incCond = await svc.IncluirCondutorMdfeAsync(empresa, man.Valor.Id, "Jose Motorista Reserva", "12345678909", cert, adm, falso, ct);
+        Assert.True(incCond.Sucesso, string.Join(" ", incCond.Erros));
+        Assert.Equal(1, incCond.Valor);
 
         var xmlMdfe = await svc.ObterXmlAutorizadoAsync(empresa, RegrasTms.ModeloMdfe, man.Valor.Id, adm, ct);
         Assert.True(xmlMdfe.Sucesso);
@@ -317,6 +330,15 @@ public class SefazTmsIntegracaoTests(BancoDeTeste db) : IClassFixture<BancoDeTes
         Assert.True(enc.Sucesso, string.Join(" ", enc.Erros));
         var encerrado = (await svc.ManifestosAsync(empresa, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), adm, ct)).Single(m => m.Id == man.Valor.Id);
         Assert.Equal("ENCERRADO", encerrado.Situacao);
+
+        // Segundo manifesto para testar cancelamento na SEFAZ (110111)
+        var man2 = await svc.GravarManifestoAsync(empresa, new Manifesto(0, 1, 0, new DateOnly(2026, 6, 3), "SP", "RJ", "MG", vei, mot, null, null, "ABERTO", null, null, [cte.Id]), adm, ct);
+        Assert.True(man2.Sucesso, string.Join(" ", man2.Erros));
+        Assert.True((await svc.TransmitirMdfeAsync(empresa, man2.Valor.Id, cert, adm, falso, ct)).Sucesso);
+        var cancMdfe = await svc.CancelarMdfeSefazAsync(empresa, man2.Valor.Id, "Cancelamento por alteracao da rota de entrega.", cert, adm, falso, ct);
+        Assert.True(cancMdfe.Sucesso, string.Join(" ", cancMdfe.Erros));
+        var cancelado = (await svc.ManifestosAsync(empresa, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), adm, ct)).Single(m => m.Id == man2.Valor.Id);
+        Assert.Equal("CANCELADO", cancelado.Situacao);
     }
 
     [Fact]
@@ -340,8 +362,12 @@ public class SefazTmsIntegracaoTests(BancoDeTeste db) : IClassFixture<BancoDeTes
         Assert.False((await svc.GravarConfiguracaoSefazAsync(empresa, new ConfiguracaoSefazTms(), usuario, ct)).Sucesso);
         Assert.False((await svc.TransmitirCteAsync(empresa, 1, cert, usuario, falso, ct)).Sucesso);
         Assert.False((await svc.CancelarCteSefazAsync(empresa, 1, "Justificativa com mais de quinze chars", cert, usuario, falso, ct)).Sucesso);
+        Assert.False((await svc.CartaCorrecaoCteAsync(empresa, 1, "compl", "xObs", "Teste", cert, usuario, falso, ct)).Sucesso);
+        Assert.False((await svc.RegistrarAverbacaoCteAsync(empresa, 1, "AT&M", "AVB123", null, 1000m, usuario, ct)).Sucesso);
         Assert.False((await svc.TransmitirMdfeAsync(empresa, 1, cert, usuario, falso, ct)).Sucesso);
         Assert.False((await svc.EncerrarMdfeSefazAsync(empresa, 1, new DateOnly(2026, 6, 2), cert, usuario, falso, ct)).Sucesso);
+        Assert.False((await svc.CancelarMdfeSefazAsync(empresa, 1, "Justificativa com mais de quinze chars", cert, usuario, falso, ct)).Sucesso);
+        Assert.False((await svc.IncluirCondutorMdfeAsync(empresa, 1, "Condutor", "12345678909", cert, usuario, falso, ct)).Sucesso);
         Assert.True((await svc.GravarConfiguracaoSefazAsync(empresa, new ConfiguracaoSefazTms(), adm, ct)).Sucesso);
     }
 }

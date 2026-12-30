@@ -28,7 +28,9 @@ public sealed record NovaNfe(
     IReadOnlyList<ItemNfe> Itens,
     string? NaturezaOperacao = null,
     string? InformacoesComplementares = null,
-    string FormaPagamento = "01");
+    string FormaPagamento = "01",
+    decimal Frete = 0,
+    int ModalidadeFrete = 9);
 
 public sealed record NfeEmitida(
     long Id,
@@ -156,7 +158,7 @@ public sealed class ServicoNfeSefaz(NpgsqlDataSource ds, Autorizador autorizador
         var nat = string.IsNullOrWhiteSpace(n.NaturezaOperacao) ? cfg.NaturezaOperacao : n.NaturezaOperacao.Trim();
         var codNumerico = GeradorNfeSefaz.GerarCodigoNumerico();
         var dados = new DadosXmlNfe(cfg.Ambiente, EndpointsNfeSefaz.EmissaoNormal, emissao, codNumerico, cfg.Serie, cfg.ProximoNumero,
-                                    nat, cfg.Crt, emitente, n.Destinatario, n.Itens, ibsCfg, n.InformacoesComplementares, n.FormaPagamento);
+                                    nat, cfg.Crt, emitente, n.Destinatario, n.Itens, ibsCfg, n.InformacoesComplementares, n.FormaPagamento, n.Frete, n.ModalidadeFrete);
         var erros = GeradorNfeSefaz.Validar(dados);
         if (erros.Count > 0) return Resultado<ResultadoEmissaoNfe>.Falha(erros);
 
@@ -228,9 +230,9 @@ public sealed class ServicoNfeSefaz(NpgsqlDataSource ds, Autorizador autorizador
                 await using (var ins = new NpgsqlCommand("""
                     INSERT INTO fiscal.nfe_emitida (empresa_id, ambiente, tipo_emissao, serie, numero, chave, protocolo, emissao, natureza_operacao,
                                                     destinatario_documento, destinatario_nome, destinatario_uf, valor_produtos, valor_total,
-                                                    icms, pis, cofins, ibs, cbs, cst_ibs_cbs, class_trib_ibs_cbs, xml_nfe, xml_proc, emitida_por)
+                                                    icms, pis, cofins, ibs, cbs, cst_ibs_cbs, class_trib_ibs_cbs, valor_frete, ipi, icms_st, xml_nfe, xml_proc, emitida_por)
                     VALUES (@e, @amb, @tp, @s, @n, @ch, @pr, @em, @nat, @dd, @dn, @duf, @vp, @vt,
-                            @icms, @pis, @cof, @ibs, @cbs, @icst, @icls, @xn, @xp, @u)
+                            @icms, @pis, @cof, @ibs, @cbs, @icst, @icls, @vfr, @ipi, @ist, @xn, @xp, @u)
                     RETURNING id
                     """, con, tx)
                     .Com("e", empresa).Com("amb", (short)cfg.Ambiente).Com("tp", (short)tipoEmissao).Com("s", cfg.Serie).Com("n", cfg.ProximoNumero)
@@ -238,6 +240,7 @@ public sealed class ServicoNfeSefaz(NpgsqlDataSource ds, Autorizador autorizador
                     .Com("dd", docDest).Com("dn", nomeDest).Com("duf", NpgsqlDbType.Char, ufDest)
                     .Com("vp", totais.ValorProdutos).Com("vt", totais.ValorTotal).Com("icms", totais.Icms).Com("pis", totais.Pis).Com("cof", totais.Cofins)
                     .Com("ibs", totais.Ibs).Com("cbs", totais.Cbs).ComTexto("icst", totais.CstIbsCbs).ComTexto("icls", totais.ClassTribIbsCbs)
+                    .Com("vfr", totais.Frete).Com("ipi", totais.Ipi).Com("ist", totais.IcmsSt)
                     .Com("xn", assinada).Com("xp", xmlProc).Com("u", usuario))
                     id = (long)(await ins.ExecuteScalarAsync(ct))!;
 
@@ -331,6 +334,194 @@ public sealed class ServicoNfeSefaz(NpgsqlDataSource ds, Autorizador autorizador
             return true;
         });
         return Resultado.Ok();
+    }
+
+
+    /// <summary>Carta de Correção Eletrônica (CC-e) da NF-e autorizada; a SEFAZ aceita até 20 por nota e a nota cancelada não pode ser corrigida.</summary>
+    public async Task<Resultado<int>> CartaCorrecaoAsync(
+        long empresa, long id, string correcao, X509Certificate2 certificado, long usuario, IClienteNfeSefaz? cliente = null, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<int>(usuario, empresa, Permissao.FiscalDocumentosImportar, ct) is { } negado) return Resultado<int>.Falha(negado.Erros);
+        string chave; int ambiente, tipoEmissao; bool cancelada; string? cnpj, uf; int sequencia;
+        await using (var cmd = ds.CreateCommand("""
+            SELECT n.chave, n.ambiente, n.tipo_emissao, n.situacao = 'CANCELADA', e.cnpj, e.uf,
+                   (SELECT count(*)::int FROM fiscal.nfe_carta_correcao c WHERE c.nfe_id = n.id) + 1
+              FROM fiscal.nfe_emitida n JOIN core.empresa e ON e.id = n.empresa_id WHERE n.id = @i AND n.empresa_id = @e
+            """).Com("i", id).Com("e", empresa))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+        {
+            if (!await r.ReadAsync(ct)) return Resultado<int>.Falha("NF-e não encontrada.");
+            chave = r.GetString(0).Trim(); ambiente = r.GetInt16(1); tipoEmissao = r.GetInt16(2); cancelada = r.GetBoolean(3);
+            cnpj = r.Texto(4); uf = r.Texto(5); sequencia = r.GetInt32(6);
+        }
+        if (cancelada) return Resultado<int>.Falha("A NF-e está cancelada e não pode receber carta de correção.");
+        if (CodigosUf.De(uf) is not { } codUf || string.IsNullOrWhiteSpace(cnpj))
+            return Resultado<int>.Falha("Cadastro da empresa emitente incompleto (CNPJ/UF).");
+
+        string eventoAssinado, envEvento;
+        try
+        {
+            var (_, xmlEvt) = GeradorNfeSefaz.GerarEventoCartaCorrecao(codUf, ambiente, cnpj, chave, sequencia, correcao, DateTimeOffset.Now);
+            eventoAssinado = GeradorNfeSefaz.Assinar(xmlEvt, "infEvento", certificado);
+            envEvento = GeradorNfeSefaz.MontarEnvEvento(DateTimeOffset.Now.ToString("yyMMddHHmmss", CultureInfoInvariant), eventoAssinado);
+        }
+        catch (ArgumentException ex) { return Resultado<int>.Falha(ex.Message); }
+
+        using var proprio = cliente is null ? ClienteNfeSefaz.Criar(certificado) : null;
+        var cli = cliente ?? proprio!;
+        RespostaEventoNfe resp;
+        try { resp = await cli.EnviarEventoAsync(uf!, ambiente, tipoEmissao, envEvento, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarAsync(empresa, "CCE", ambiente, tipoEmissao, tipoEmissao != 1, chave, null, ex.Message, null, eventoAssinado, null, usuario, ct);
+            return Resultado<int>.Falha(ex.Message);
+        }
+        await RegistrarAsync(empresa, "CCE", ambiente, tipoEmissao, tipoEmissao != 1, chave, resp.CStat, resp.Motivo, resp.Protocolo, eventoAssinado, resp.XmlRetorno, usuario, ct);
+        if (!resp.Registrado) return Resultado<int>.Falha($"A SEFAZ recusou a carta de correção (cStat {resp.CStat}): {resp.Motivo}");
+
+        await Sql.TraduzirErrosAsync(async () =>
+        {
+            await using var con = await ds.OpenConnectionAsync(ct);
+            await using var tx = await con.BeginTransactionAsync(ct);
+            await Sql.DefinirUsuarioAsync(con, tx, usuario, ct);
+            await using (var ins = new NpgsqlCommand("""
+                INSERT INTO fiscal.nfe_carta_correcao (empresa_id, nfe_id, sequencia, texto, protocolo, xml_evento, enviada_por)
+                VALUES (@e, @n, @s, @t, @p, @x, @u)
+                """, con, tx).Com("e", empresa).Com("n", id).Com("s", (short)sequencia).Com("t", correcao.Trim()).ComTexto("p", resp.Protocolo)
+                .Com("x", resp.EventoXml ?? eventoAssinado).Com("u", usuario))
+                await ins.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
+        });
+        return Resultado<int>.Ok(sequencia);
+    }
+
+    /// <summary>
+    /// Consulta a situação da NF-e na SEFAZ pela chave de acesso. Se a SEFAZ informar cancelamento que o sistema ainda não conhece
+    /// (feito por outro programa ou pelo portal), a nota é marcada como cancelada e sai da escrituração.
+    /// </summary>
+    public async Task<Resultado<RespostaConsultaNfe>> ConsultarSituacaoAsync(
+        long empresa, long id, X509Certificate2 certificado, long usuario, IClienteNfeSefaz? cliente = null, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<RespostaConsultaNfe>(usuario, empresa, Permissao.FiscalDocumentosConsultar, ct) is { } negado) return Resultado<RespostaConsultaNfe>.Falha(negado.Erros);
+        string chave; int ambiente, tipoEmissao; bool cancelada; string? uf;
+        await using (var cmd = ds.CreateCommand("""
+            SELECT n.chave, n.ambiente, n.tipo_emissao, n.situacao = 'CANCELADA', e.uf
+              FROM fiscal.nfe_emitida n JOIN core.empresa e ON e.id = n.empresa_id WHERE n.id = @i AND n.empresa_id = @e
+            """).Com("i", id).Com("e", empresa))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+        {
+            if (!await r.ReadAsync(ct)) return Resultado<RespostaConsultaNfe>.Falha("NF-e não encontrada.");
+            chave = r.GetString(0).Trim(); ambiente = r.GetInt16(1); tipoEmissao = r.GetInt16(2); cancelada = r.GetBoolean(3); uf = r.Texto(4);
+        }
+        var xml = GeradorNfeSefaz.MontarConsSit(ambiente, chave);
+        using var proprio = cliente is null ? ClienteNfeSefaz.Criar(certificado) : null;
+        var cli = cliente ?? proprio!;
+        RespostaConsultaNfe resp;
+        try { resp = await cli.ConsultarSituacaoAsync(uf ?? "", ambiente, tipoEmissao, xml, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarAsync(empresa, "CONSULTA", ambiente, tipoEmissao, tipoEmissao != 1, chave, null, ex.Message, null, xml, null, usuario, ct);
+            return Resultado<RespostaConsultaNfe>.Falha(ex.Message);
+        }
+        await RegistrarAsync(empresa, "CONSULTA", ambiente, tipoEmissao, tipoEmissao != 1, chave, resp.CStat, resp.Motivo, resp.Protocolo, xml, resp.XmlRetorno, usuario, ct);
+
+        if (resp.Cancelada && !cancelada)
+        {
+            await Sql.TraduzirErrosAsync(async () =>
+            {
+                await using var con = await ds.OpenConnectionAsync(ct);
+                await using var tx = await con.BeginTransactionAsync(ct);
+                await Sql.DefinirUsuarioAsync(con, tx, usuario, ct);
+                await using (var up = new NpgsqlCommand("""
+                    UPDATE fiscal.nfe_emitida SET situacao = 'CANCELADA', protocolo_cancelamento = @p,
+                           motivo_cancelamento = 'Cancelamento identificado na consulta à SEFAZ', cancelada_em = now()
+                     WHERE id = @i AND empresa_id = @e
+                    """, con, tx).ComTexto("p", resp.Protocolo).Com("i", id).Com("e", empresa))
+                    await up.ExecuteNonQueryAsync(ct);
+                await using (var doc = new NpgsqlCommand("UPDATE fiscal.documento SET situacao = 'CANCELADA' WHERE empresa_id = @e AND chave_acesso = @c", con, tx)
+                    .Com("e", empresa).Com("c", chave))
+                    await doc.ExecuteNonQueryAsync(ct);
+                await tx.CommitAsync(ct);
+                return true;
+            });
+        }
+        return Resultado<RespostaConsultaNfe>.Ok(resp);
+    }
+
+    /// <summary>Inutiliza uma faixa de numeração da série da NF-e que não será usada (numeração pulada); não vale para números já autorizados.</summary>
+    public async Task<Resultado<string>> InutilizarAsync(
+        long empresa, int serie, long numeroInicial, long numeroFinal, string justificativa, X509Certificate2 certificado, long usuario,
+        IClienteNfeSefaz? cliente = null, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<string>(usuario, empresa, Permissao.FiscalDocumentosImportar, ct) is { } negado) return Resultado<string>.Falha(negado.Erros);
+        var (emitente, _) = await EmpresaEmitenteAsync(empresa, ct);
+        if (emitente is null) return Resultado<string>.Falha("Empresa emitente não encontrada.");
+        if (CodigosUf.De(emitente.Uf) is not { } codUf) return Resultado<string>.Falha("UF do emitente inválida.");
+        var cfgRes = await ConfiguracaoAsync(empresa, usuario, ct);
+        if (!cfgRes.Sucesso) return Resultado<string>.Falha(cfgRes.Erros);
+        var cfg = cfgRes.Valor;
+
+        await using (var cmd = ds.CreateCommand("""
+            SELECT count(*) FROM fiscal.nfe_emitida WHERE empresa_id = @e AND serie = @s AND numero BETWEEN @a AND @b
+            """).Com("e", empresa).Com("s", (short)serie).Com("a", numeroInicial).Com("b", numeroFinal))
+        {
+            if ((long)(await cmd.ExecuteScalarAsync(ct))! > 0)
+                return Resultado<string>.Falha("A faixa contém NF-e já autorizada; só números não utilizados podem ser inutilizados.");
+        }
+
+        string xmlAssinado;
+        try
+        {
+            var (_, xml) = GeradorNfeSefaz.GerarInutilizacao(codUf, cfg.Ambiente, DateTimeOffset.Now.Year, emitente.Documento, serie, numeroInicial, numeroFinal, justificativa);
+            xmlAssinado = GeradorNfeSefaz.Assinar(xml, "infInut", certificado);
+        }
+        catch (ArgumentException ex) { return Resultado<string>.Falha(ex.Message); }
+
+        using var proprio = cliente is null ? ClienteNfeSefaz.Criar(certificado) : null;
+        var cli = cliente ?? proprio!;
+        RespostaInutilizacaoNfe resp;
+        try { resp = await cli.InutilizarAsync(emitente.Uf, cfg.Ambiente, xmlAssinado, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarAsync(empresa, "INUTILIZACAO", cfg.Ambiente, 1, false, null, null, ex.Message, null, xmlAssinado, null, usuario, ct);
+            return Resultado<string>.Falha(ex.Message);
+        }
+        await RegistrarAsync(empresa, "INUTILIZACAO", cfg.Ambiente, 1, false, null, resp.CStat, resp.Motivo, resp.Protocolo, xmlAssinado, resp.XmlRetorno, usuario, ct);
+        if (!resp.Inutilizada || string.IsNullOrEmpty(resp.Protocolo))
+            return Resultado<string>.Falha($"A SEFAZ recusou a inutilização (cStat {resp.CStat}): {resp.Motivo}");
+
+        await Sql.TraduzirErrosAsync(async () =>
+        {
+            await using var con = await ds.OpenConnectionAsync(ct);
+            await using var tx = await con.BeginTransactionAsync(ct);
+            await Sql.DefinirUsuarioAsync(con, tx, usuario, ct);
+            await using (var ins = new NpgsqlCommand("""
+                INSERT INTO fiscal.nfe_inutilizacao (empresa_id, ambiente, serie, numero_inicial, numero_final, justificativa, protocolo, xml_inutilizacao, inutilizada_por)
+                VALUES (@e, @amb, @s, @a, @b, @j, @p, @x, @u)
+                """, con, tx).Com("e", empresa).Com("amb", (short)cfg.Ambiente).Com("s", (short)serie).Com("a", numeroInicial).Com("b", numeroFinal)
+                .Com("j", justificativa.Trim()).Com("p", resp.Protocolo).Com("x", resp.XmlRetorno).Com("u", usuario))
+                await ins.ExecuteNonQueryAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
+        });
+        return Resultado<string>.Ok(resp.Protocolo);
+    }
+
+    public async Task<Resultado<IReadOnlyList<(int Serie, long Inicial, long Final, string Protocolo, DateTimeOffset Em, string Justificativa)>>> ListarInutilizacoesAsync(
+        long empresa, long usuario, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<IReadOnlyList<(int, long, long, string, DateTimeOffset, string)>>(usuario, empresa, Permissao.FiscalDocumentosConsultar, ct) is { } negado)
+            return Resultado<IReadOnlyList<(int Serie, long Inicial, long Final, string Protocolo, DateTimeOffset Em, string Justificativa)>>.Falha(negado.Erros);
+        var lista = new List<(int, long, long, string, DateTimeOffset, string)>();
+        await using var cmd = ds.CreateCommand("""
+            SELECT serie, numero_inicial, numero_final, protocolo, inutilizada_em, justificativa
+              FROM fiscal.nfe_inutilizacao WHERE empresa_id = @e ORDER BY inutilizada_em DESC LIMIT 200
+            """).Com("e", empresa);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            lista.Add((r.GetInt16(0), r.GetInt64(1), r.GetInt64(2), r.GetString(3), r.GetFieldValue<DateTimeOffset>(4), r.GetString(5)));
+        return Resultado<IReadOnlyList<(int Serie, long Inicial, long Final, string Protocolo, DateTimeOffset Em, string Justificativa)>>.Ok(lista);
     }
 
     public async Task<Resultado<IReadOnlyList<NfeEmitida>>> ListarAsync(long empresa, long usuario, int limite = 500, CancellationToken ct = default)

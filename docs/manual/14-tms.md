@@ -113,6 +113,10 @@ Em vez de digitar as chaves, peso e valores, anexe os XML das notas fiscais que 
 - Depois de **emitido**, as notas do CT-e não mudam mais.
 - Se o remetente ou o destinatário não estiverem cadastrados, a mensagem avisa o nome: cadastre em *Cadastros › Clientes* (pode buscar os dados na Receita pelo CNPJ) e escolha no CT-e.
 
+**Eventos na SEFAZ e averbação do seguro (no CT-e):**
+- Em **Eventos na SEFAZ**, um CT-e autorizado pode ser **cancelado na SEFAZ** (evento `110111`, com justificativa de no mínimo 15 caracteres) ou receber **Carta de Correção** (evento `110110`, informando grupo, campo e novo valor).
+- Em **Averbação do seguro de carga**, registre a averbadora/seguradora, o número de averbação, o protocolo e o valor segurado. Esse número de averbação é levado automaticamente no grupo de seguro do MDF-e na transmissão à SEFAZ.
+
 ## Manifestos de carga (MDF-e)
 
 **Para que serve:** reunir os CT-e que seguem no mesmo veículo, com o motorista e o percurso, e controlar a abertura e o encerramento da viagem.
@@ -126,9 +130,10 @@ Em vez de digitar as chaves, peso e valores, anexe os XML das notas fiscais que 
 2. Escolha o **Veículo**, o **Motorista** e, se quiser, a **Viagem**. A **Chave do MDF-e** (modelo 58) é opcional se você for transmitir direto pelo Vorticis.
 3. Em **CT-e do manifesto** aparecem os CT-e emitidos que ainda não estão em outro manifesto aberto. Marque os que vão no veículo.
 4. Clique em **Gravar**. Os CT-e marcados passam a **Em trânsito**. Enquanto o manifesto não foi autorizado na SEFAZ e está aberto, você pode tirar ou pôr CT-e e gravar de novo; os retirados (sem ocorrência registrada) voltam a **Emitido**.
-5. Para emitir eletronicamente, clique em **Transmitir à SEFAZ**: o MDF-e 3.00 leva o RNTRC, os **CIOT declarados** vinculados aos CT-e, vale-pedágio e seguro configurados nos parâmetros. Use **Salvar XML autorizado** para baixar o `-procMDFe.xml`.
-6. Ao fim da viagem, escolha a data e clique em **Encerrar** (se o MDF-e foi autorizado no Vorticis, o evento de encerramento é transmitido à SEFAZ automaticamente).
-7. **Imprimir (PDF)** gera a relação da carga com os totais de peso, valor e frete. **Cancelar** vale só para o manifesto aberto.
+5. Para emitir eletronicamente, clique em **Transmitir à SEFAZ**: o MDF-e 3.00 leva o RNTRC, os **CIOT declarados** vinculados aos CT-e, vale-pedágio e seguro (usando a averbação registrada nos CT-e ou a averbação padrão dos parâmetros). Use **Salvar XML autorizado** para baixar o `-procMDFe.xml`.
+6. Em **Eventos na SEFAZ**, um MDF-e aberto e autorizado pode receber **Inclusão de condutor** (evento `110114`, nome e CPF, para troca de motorista no percurso) ou ser **cancelado na SEFAZ** (evento `110111`, com justificativa de no mínimo 15 caracteres).
+7. Ao fim da viagem, escolha a data e clique em **Encerrar** (se o MDF-e foi autorizado no Vorticis, o evento de encerramento `110112` é transmitido à SEFAZ automaticamente).
+8. **Imprimir (PDF)** gera a relação da carga com os totais de peso, valor e frete. **Cancelar** vale só para o manifesto aberto.
 
 ## Entregas e ocorrências
 
