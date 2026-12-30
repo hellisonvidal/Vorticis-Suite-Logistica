@@ -50,6 +50,7 @@
     </ScrollViewer>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,6">
       <TextBlock Text="Notas emitidas" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Content="Imprimir DANFSE (PDF)" Command="{Binding ImprimirDanfseCommand}" />
       <Button Content="Salvar XML" Command="{Binding SalvarXmlCommand}" />
     </StackPanel>
     <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Notas}" SelectedItem="{Binding Selecionada}" IsReadOnly="True" AutoGenerateColumns="False">

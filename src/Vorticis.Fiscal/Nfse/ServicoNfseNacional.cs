@@ -1,12 +1,14 @@
 using System.Security.Cryptography.X509Certificates;
 using Npgsql;
 using NpgsqlTypes;
+using Vorticis.Application.Relatorios;
 using Vorticis.Application.Seguranca;
 using Vorticis.Domain.Comum;
 using Vorticis.Domain.Seguranca;
 using Vorticis.Fiscal.Documentos;
 using Vorticis.Fiscal.Postgres;
 using Vorticis.Fiscal.Sefaz;
+using Vorticis.Infra.Relatorios;
 
 namespace Vorticis.Fiscal.Nfse;
 
@@ -277,6 +279,50 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
         await using var cmd = ds.CreateCommand("SELECT chave, xml_nfse FROM fiscal.nfse_emitida WHERE id = @i AND empresa_id = @e").Com("i", id).Com("e", empresa);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? Resultado<(string, string)>.Ok(($"NFSe-{r.GetString(0).Trim()}.xml", r.GetString(1))) : Resultado<(string, string)>.Falha("NFS-e não encontrada.");
+    }
+
+    /// <summary>Gera o DANFSE (Documento Auxiliar da NFS-e Padrão Nacional) em PDF.</summary>
+    public async Task<Resultado<(string Nome, byte[] Pdf)>> DanfsePdfAsync(
+        long empresa, long id, string empresaDescricao, string emitidoPor, long usuario, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<(string, byte[])>(usuario, empresa, Permissao.FiscalDocumentosConsultar, ct) is { } negado) return negado;
+        await using var cmd = ds.CreateCommand("""
+            SELECT ambiente, serie, numero_dps, chave, emissao, competencia, tomador_documento, tomador_nome,
+                   descricao, valor_servico, aliquota_iss, situacao, ibs, cbs
+              FROM fiscal.nfse_emitida WHERE id = @i AND empresa_id = @e
+            """).Com("i", id).Com("e", empresa);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return Resultado<(string, byte[])>.Falha("NFS-e não encontrada.");
+
+        int amb = r.GetInt16(0), serie = r.GetInt32(1);
+        long numDps = r.GetInt64(2);
+        string chave = r.GetString(3).Trim(), tomDoc = r.GetString(6), tomNome = r.GetString(7),
+               desc = r.GetString(8), sit = r.GetString(11);
+        var emissao = r.GetFieldValue<DateTimeOffset>(4);
+        var comp = r.GetFieldValue<DateOnly>(5);
+        decimal valor = r.GetDecimal(9), aliqIss = r.GetDecimal(10), ibs = r.GetDecimal(12), cbs = r.GetDecimal(13);
+        var valorIss = Math.Round(valor * aliqIss / 100m, 2, MidpointRounding.AwayFromZero);
+
+        var tabDados = new TabelaRelatorio("Identificação da NFS-e (Padrão Nacional)",
+            [new("Campo", LarguraCm: 4.5), new("Valor")],
+            [
+                new(["Chave de acesso (50 dígitos)", chave]),
+                new(["DPS / Série", $"Série {serie} · DPS nº {numDps} · Competência {comp:MM/yyyy}"]),
+                new(["Tomador do serviço", $"{tomNome} ({tomDoc})"]),
+                new(["Discriminação do serviço", desc]),
+                new(["Ambiente / Situação", $"{(amb == 1 ? "Produção" : "HOMOLOGAÇÃO — PRODUÇÃO RESTRITA (SEM VALOR FISCAL)")} · {sit}"]),
+            ]);
+        var tabValores = new TabelaRelatorio("Tributos e Totais",
+            [new("Valor do serviço", TipoColuna.Valor), new("Alíq. ISS (%)", TipoColuna.Valor), new("ISS", TipoColuna.Valor),
+             new("IBS", TipoColuna.Valor), new("CBS", TipoColuna.Valor), new("Valor líquido", TipoColuna.Valor)],
+            [new([valor, aliqIss, valorIss, ibs, cbs, valor], true)],
+            amb == 2 ? "EMITIDA EM AMBIENTE DE PRODUÇÃO RESTRITA — SEM VALOR FISCAL." : "Documento Auxiliar da NFS-e — verifique a autenticidade no Portal Nacional da NFS-e.");
+
+        var doc = ExportacaoRelatorio.ParaPdf($"DANFSE — NFS-e {serie}-{numDps}",
+            [empresaDescricao, $"Emissão {emissao.LocalDateTime:dd/MM/yyyy HH:mm} · Competência {comp:MM/yyyy}",
+             $"Impresso em {DateTime.Now:dd/MM/yyyy HH:mm} por {emitidoPor}"],
+            [tabDados, tabValores], paisagem: false);
+        return Resultado<(string, byte[])>.Ok(($"DANFSE-{chave}.pdf", new GeradorPdf().Gerar(doc).Conteudo));
     }
 
     private async Task RegistrarAsync(long empresa, string acao, int ambiente, string? idDps, string? chave, bool sucesso, string? mensagem, string xmlEnvio, string? retorno,

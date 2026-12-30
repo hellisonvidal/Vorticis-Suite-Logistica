@@ -148,6 +148,12 @@ public class ServicoNfeSefazTests(BancoDeTeste db) : IClassFixture<BancoDeTeste>
         Assert.True(inut.Sucesso, string.Join("; ", inut.Erros));
         Assert.Single((await fiscal.Nfe.ListarInutilizacoesAsync(empresa, admin, ct)).Valor);
 
+        // DANFE em PDF gerado com assinatura %PDF
+        var pdf = await fiscal.Nfe.DanfePdfAsync(empresa, nota.Id, "Empresa Teste", "Admin", admin, ct);
+        Assert.True(pdf.Sucesso, string.Join("; ", pdf.Erros));
+        Assert.True(pdf.Valor.Pdf.Length > 500);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Valor.Pdf, 0, 4));
+
         // Consulta retornando 101 sincroniza o cancelamento localmente e no Fiscal
         sefaz.CStatConsulta = 101;
         var cons = await fiscal.Nfe.ConsultarSituacaoAsync(empresa, nota.Id, cert, admin, sefaz, ct);

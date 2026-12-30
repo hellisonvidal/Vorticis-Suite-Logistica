@@ -69,18 +69,26 @@ public sealed class ServicoImportacaoChave(NpgsqlDataSource ds, ServicoDocumento
             : new ResultadoChave(SituacaoChave.NaoLocalizada, "A SEFAZ não devolveu o XML da nota para esta empresa."));
     }
 
-    public async Task<Resultado> ManifestarCienciaAsync(long empresaId, string chave, IClienteNfe cliente, long usuarioId, CancellationToken ct = default)
+    public Task<Resultado> ManifestarCienciaAsync(long empresaId, string chave, IClienteNfe cliente, long usuarioId, CancellationToken ct = default)
+        => ManifestarAsync(empresaId, chave, TipoManifestacaoDestinatario.Ciencia, null, cliente, usuarioId, ct);
+
+    /// <summary>Registra qualquer evento de Manifestação do Destinatário (210200 Confirmação, 210210 Ciência, 210220 Desconhecimento, 210240 Operação não realizada).</summary>
+    public async Task<Resultado> ManifestarAsync(
+        long empresaId, string chave, TipoManifestacaoDestinatario tipo, string? justificativa, IClienteNfe cliente, long usuarioId, CancellationToken ct = default)
     {
         if (await autorizador.VerificarAsync(usuarioId, empresaId, Permissao.FiscalDocumentosImportar, ct) is { } negado) return Resultado.Falha(negado);
         if (Validar(chave) is { } erro) return Resultado.Falha(erro);
+        if (tipo == TipoManifestacaoDestinatario.OperacaoNaoRealizada && (justificativa ?? "").Trim().Length < 15)
+            return Resultado.Falha("Informe a justificativa para 'Operação não realizada' (mínimo de 15 caracteres).");
         if (await EmpresaAsync(empresaId, ct) is not { } emp) return Resultado.Falha("Empresa não encontrada.");
         try
         {
-            var r = await cliente.ManifestarCienciaAsync(emp.Cnpj, Limpar(chave), ct);
-            return r.Registrado || r.CStat == 573   // 573 = duplicidade de evento: a ciência já estava registrada
+            var r = await cliente.ManifestarAsync(emp.Cnpj, Limpar(chave), tipo, justificativa, ct);
+            return r.Registrado || r.CStat == 573   // 573 = duplicidade de evento: já estava registrada
                 ? Resultado.Ok()
                 : Resultado.Falha($"SEFAZ: {r.CStat} - {r.Motivo}");
         }
         catch (ErroComunicacaoSefaz ex) { return Resultado.Falha(ex.Message); }
+        catch (ArgumentException ex) { return Resultado.Falha(ex.Message); }
     }
 }

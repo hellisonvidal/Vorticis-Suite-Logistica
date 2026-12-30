@@ -339,6 +339,18 @@ public class SefazTmsIntegracaoTests(BancoDeTeste db) : IClassFixture<BancoDeTes
         Assert.True(cancMdfe.Sucesso, string.Join(" ", cancMdfe.Erros));
         var cancelado = (await svc.ManifestosAsync(empresa, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), adm, ct)).Single(m => m.Id == man2.Valor.Id);
         Assert.Equal("CANCELADO", cancelado.Situacao);
+
+        // Consulta de situação do CT-e, Comprovante de Entrega Eletrônico (110180) e PDF DACTE/DAMDFE
+        var consCte = await svc.ConsultarCteSefazAsync(empresa, cte.Id, cert, adm, falso, ct);
+        Assert.True(consCte.Sucesso, string.Join(" ", consCte.Erros));
+        var cteAtual = (await svc.CtesAsync(empresa, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, adm, ct)).Single(c => c.Id == cte.Id);
+        var dacte = ServicoFrota.MinutaCtePdf(cteAtual, "Transp Teste", "Admin");
+        Assert.True(dacte.Length > 500);
+        var damdfe = await svc.ManifestoPdfAsync(empresa, man.Valor.Id, "Transp Teste", "Admin", adm, ct);
+        Assert.True(damdfe.Sucesso && damdfe.Valor.Length > 500);
+
+        var entr = await svc.RegistrarComprovanteEntregaCteAsync(empresa, cte.Id, "Maria Recebedora", "12345678909", DateTimeOffset.Now, cert, adm, falso, ct);
+        Assert.True(entr.Sucesso, string.Join(" ", entr.Erros));
     }
 
     [Fact]

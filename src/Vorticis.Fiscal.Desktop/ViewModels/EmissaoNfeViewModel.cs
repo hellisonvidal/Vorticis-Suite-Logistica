@@ -289,4 +289,14 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
         var caminho = ArquivosGerados.Salvar(r.Valor.Nome, System.Text.Encoding.UTF8.GetBytes(r.Valor.Xml));
         Mensagem = $"XML autorizado (nfeProc) salvo em: {caminho}";
     });
+
+    [RelayCommand]
+    private Task ImprimirDanfeAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.N is not { } n) { Erros.Add("Selecione a NF-e na lista."); return; }
+        var r = await app.Fiscal().Nfe.DanfePdfAsync(empresa, n.Id, Contexto.DescricaoEmpresa, Contexto.Sessao?.Nome ?? "", usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        var caminho = ArquivosGerados.Salvar(r.Valor.Nome, r.Valor.Pdf);
+        Mensagem = $"DANFE (PDF) salvo em: {caminho}";
+    });
 }

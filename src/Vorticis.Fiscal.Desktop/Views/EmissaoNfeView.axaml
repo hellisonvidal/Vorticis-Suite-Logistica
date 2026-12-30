@@ -124,6 +124,7 @@
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,6">
       <TextBlock Text="Notas emitidas" FontWeight="SemiBold" VerticalAlignment="Center" />
       <Button Content="Consultar na SEFAZ" Command="{Binding ConsultarSituacaoCommand}" />
+      <Button Content="Imprimir DANFE (PDF)" Command="{Binding ImprimirDanfeCommand}" />
       <Button Content="Salvar XML (nfeProc)" Command="{Binding SalvarXmlCommand}" />
     </StackPanel>
     <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Notas}" SelectedItem="{Binding Selecionada}" IsReadOnly="True" AutoGenerateColumns="False">

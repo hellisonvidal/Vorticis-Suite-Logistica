@@ -338,14 +338,19 @@ public sealed partial class ServicoFrota
         L("Ad valorem / GRIS", $"{Formato.Moeda(c.Frete.AdValorem)} / {Formato.Moeda(c.Frete.Gris)}");
         L("Pedágio / taxas", $"{Formato.Moeda(c.Frete.Pedagio)} / {Formato.Moeda(c.Frete.Taxas)}");
         L("ICMS", $"{c.Frete.AliquotaIcms.ToString("N2", Formato.PtBr)}% = {Formato.Moeda(c.Frete.Icms)}");
+        if (c.Ibs + c.Cbs > 0) L("IBS / CBS", $"{Formato.Moeda(c.Ibs)} / {Formato.Moeda(c.Cbs)}");
         L("Valor total da prestação", Formato.Moeda(c.Frete.Total));
+        L("Protocolo SEFAZ", c.Protocolo);
         L("Previsão de entrega", c.PrevisaoEntrega?.ToString("dd/MM/yyyy"));
         L("Veículo / motorista", $"{(c.Placa is null ? "-" : RegrasFrota.FormatarPlaca(c.Placa))} / {c.MotoristaNome ?? "-"}");
         L("Observação", c.Observacao);
-        var tabela = new TabelaRelatorio($"Minuta do CT-e {c.Serie}-{c.Numero}", [new("Campo", LarguraCm: 5), new("Informação")], linhas,
+        var tituloCte = c.TemXmlAutorizado ? $"DACTE — CT-e {c.Serie}-{c.Numero}" : $"Minuta do CT-e {c.Serie}-{c.Numero}";
+        var subCte = c.TemXmlAutorizado
+            ? "Documento Auxiliar do Conhecimento de Transporte Eletrônico — consulte pela chave no portal da SEFAZ."
+            : "Documento auxiliar interno: não substitui o DACTE autorizado pela SEFAZ.";
+        var tabela = new TabelaRelatorio(tituloCte, [new("Campo", LarguraCm: 5), new("Informação")], linhas,
                                          "Recebi a mercadoria em ____/____/______ às ____:____   Nome e documento: ______________________________   Assinatura: ____________________");
-        var doc = ExportacaoRelatorio.ParaPdf($"Minuta do CT-e {c.Serie}-{c.Numero}", [empresaDescricao, $"Emitida em {DateTime.Now:dd/MM/yyyy HH:mm} por {emitidoPor}",
-                                              "Documento auxiliar interno: não substitui o DACTE autorizado pela SEFAZ."], [tabela], false);
+        var doc = ExportacaoRelatorio.ParaPdf(tituloCte, [empresaDescricao, $"Emitido em {DateTime.Now:dd/MM/yyyy HH:mm} por {emitidoPor}", subCte], [tabela], false);
         return new GeradorPdf().Gerar(doc).Conteudo;
     }
 
@@ -464,12 +469,14 @@ public sealed partial class ServicoFrota
         var ctes = (await _db.ListarAsync(SelectCte + "\n WHERE c.empresa_id = @e AND c.id = ANY(@c) ORDER BY c.serie, c.numero", LerCte, ct, ("e", empresa), ("c", m.Ctes.ToArray())));
         var linhas = ctes.Select(c => new LinhaRelatorio([$"{c.Serie}-{c.Numero}", c.Destinatario, c.Trecho, (long)c.Volumes, c.PesoKg, c.ValorMercadoria, c.ValorTotal])).ToList();
         linhas.Add(new LinhaRelatorio(["TOTAL", $"{ctes.Count} CT-e", "", (long)ctes.Sum(c => c.Volumes), m.PesoKg, m.ValorMercadoria, m.ValorFrete], true));
-        var tabela = new TabelaRelatorio($"Manifesto {m.Serie}-{m.Numero}",
+        var tituloMdfe = m.TemXmlAutorizado ? $"DAMDFE — MDF-e {m.Serie}-{m.Numero}" : $"Manifesto de carga {m.Serie}-{m.Numero}";
+        var tabela = new TabelaRelatorio(tituloMdfe,
             [new("CT-e", LarguraCm: 2), new("Destinatário"), new("Trecho"), new("Volumes", TipoColuna.Inteiro, 1.8), new("Peso (kg)", TipoColuna.Valor),
              new("Valor da mercadoria", TipoColuna.Valor), new("Frete", TipoColuna.Valor)], linhas,
             $"Veículo {RegrasFrota.FormatarPlaca(m.Placa ?? "")} · motorista {m.MotoristaNome} · percurso {m.UfInicio}{(m.UfsPercurso is null ? "" : " › " + m.UfsPercurso.Replace(",", " › "))} › {m.UfFim}"
-            + (m.Chave is null ? "" : $" · chave {m.Chave}"));
-        var doc = ExportacaoRelatorio.ParaPdf($"Manifesto de carga {m.Serie}-{m.Numero}", [empresaDescricao, $"Emissão {m.Emissao:dd/MM/yyyy} · {RegrasTms.Rotulo(m.Situacao)}",
+            + (m.Chave is null ? "" : $" · chave {m.Chave}")
+            + (string.IsNullOrEmpty(m.Protocolo) ? "" : $" · protocolo {m.Protocolo}"));
+        var doc = ExportacaoRelatorio.ParaPdf(tituloMdfe, [empresaDescricao, $"Emissão {m.Emissao:dd/MM/yyyy} · {RegrasTms.Rotulo(m.Situacao)}",
                                               $"Impresso em {DateTime.Now:dd/MM/yyyy HH:mm} por {emitidoPor}"], [tabela], true);
         return Resultado<byte[]>.Ok(new GeradorPdf().Gerar(doc).Conteudo);
     }

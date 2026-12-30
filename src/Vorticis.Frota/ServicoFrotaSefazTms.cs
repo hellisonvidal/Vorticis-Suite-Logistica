@@ -662,6 +662,88 @@ public sealed partial class ServicoFrota
                     r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetString(3), r.Texto(4), r.GetDecimal(5), r.GetFieldValue<DateTimeOffset>(6)),
                 ct, ("e", empresa), ("c", cteId));
 
+    /// <summary>Transmite o Comprovante de Entrega Eletrônico do CT-e (evento 110180) à SEFAZ e marca o CT-e como ENTREGUE.</summary>
+    public async Task<Resultado<string>> RegistrarComprovanteEntregaCteAsync(
+        long empresa, long cteId, string recebedorNome, string recebedorDocumento, DateTimeOffset dataHoraEntrega,
+        X509Certificate2 certificado, long usuario, IClienteSefazTms? cliente = null, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaTms, ct) is { } n) return Resultado<string>.Falha(n);
+        var c = await CteAsync(empresa, cteId, ct);
+        if (c is null) return Resultado<string>.Falha("CT-e não encontrado.");
+        if (c.Situacao is not ("EMITIDO" or "EM_TRANSITO"))
+            return Resultado<string>.Falha("Só CT-e emitido ou em trânsito pode receber comprovante de entrega na SEFAZ.");
+        if (string.IsNullOrWhiteSpace(c.Chave) || string.IsNullOrWhiteSpace(c.Protocolo))
+            return Resultado<string>.Falha("O CT-e precisa estar autorizado (com chave e protocolo) antes do comprovante de entrega.");
+
+        var (emitente, _) = await CarregarEmitenteFiscalAsync(empresa, ct);
+        if (emitente is null) return Resultado<string>.Falha("Empresa emitente não encontrada.");
+        var cfg = await ConfiguracaoSefazAsync(empresa, ct);
+        var amb = await _db.EscalarAsync<short?>("SELECT ambiente FROM tms.cte WHERE id = @id AND empresa_id = @e", ct, ("id", cteId), ("e", empresa))
+                  ?? (short)cfg.Ambiente;
+
+        string evtAssinado;
+        try
+        {
+            var evt = GeradorXmlSefazTms.GerarEventoComprovanteEntregaCte(
+                emitente.Uf, amb, emitente.Documento, c.Chave, c.Protocolo, recebedorNome, recebedorDocumento, dataHoraEntrega, DateTimeOffset.Now);
+            evtAssinado = GeradorXmlSefazTms.AssinarXml(evt, "infEvento", certificado);
+        }
+        catch (ArgumentException ex) { return Resultado<string>.Falha(ex.Message); }
+
+        using var ownClient = cliente is null ? ClienteSefazTms.Criar(certificado) : null;
+        var cli = cliente ?? ownClient!;
+        RespostaEventoSefaz resp;
+        try { resp = await cli.EnviarEventoCteAsync(emitente.Uf, amb, c.TipoEmissao, evtAssinado, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloCte, cteId, "ENTREGA", amb, c.TipoEmissao, c.TipoEmissao != 1,
+                                             c.Chave, null, ex.Message, null, evtAssinado, null, usuario, ct);
+            return Resultado<string>.Falha(ex.Message);
+        }
+        await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloCte, cteId, "ENTREGA", amb, c.TipoEmissao, c.TipoEmissao != 1,
+                                         c.Chave, resp.CStat, resp.Motivo, resp.Protocolo, evtAssinado, resp.XmlRetorno, usuario, ct);
+        if (!resp.Registrado) return Resultado<string>.Falha($"SEFAZ rejeitou o comprovante de entrega (cStat {resp.CStat}): {resp.Motivo}");
+
+        var reg = await RegistrarOcorrenciaAsync(empresa, cteId, "ENTREGUE", dataHoraEntrega.LocalDateTime,
+                                                 $"Comprovante eletrônico registrado na SEFAZ (protocolo {resp.Protocolo})",
+                                                 $"{recebedorNome.Trim()} ({recebedorDocumento.Trim()})", usuario, ct);
+        return reg.Sucesso ? Resultado<string>.Ok(resp.Protocolo ?? resp.Motivo) : Resultado<string>.Falha(reg.Erros);
+    }
+
+    /// <summary>Consulta a situação do CT-e na SEFAZ pela chave de acesso e sincroniza cancelamento (cStat 101) se houver.</summary>
+    public async Task<Resultado<RespostaEventoSefaz>> ConsultarCteSefazAsync(
+        long empresa, long cteId, X509Certificate2 certificado, long usuario, IClienteSefazTms? cliente = null, CancellationToken ct = default)
+    {
+        if (!await PodeVerAsync(usuario, empresa, ct)) return Resultado<RespostaEventoSefaz>.Falha("Sem permissão para consultar a Frota nesta empresa.");
+        var c = await CteAsync(empresa, cteId, ct);
+        if (c is null) return Resultado<RespostaEventoSefaz>.Falha("CT-e não encontrado.");
+        if (string.IsNullOrWhiteSpace(c.Chave)) return Resultado<RespostaEventoSefaz>.Falha("O CT-e não possui chave de acesso.");
+
+        var (emitente, _) = await CarregarEmitenteFiscalAsync(empresa, ct);
+        if (emitente is null) return Resultado<RespostaEventoSefaz>.Falha("Empresa emitente não encontrada.");
+        var cfg = await ConfiguracaoSefazAsync(empresa, ct);
+        var amb = await _db.EscalarAsync<short?>("SELECT ambiente FROM tms.cte WHERE id = @id AND empresa_id = @e", ct, ("id", cteId), ("e", empresa))
+                  ?? (short)cfg.Ambiente;
+
+        var xml = GeradorXmlSefazTms.MontarConsSitCte(amb, c.Chave);
+        using var ownClient = cliente is null ? ClienteSefazTms.Criar(certificado) : null;
+        var cli = cliente ?? ownClient!;
+        RespostaEventoSefaz resp;
+        try { resp = await cli.ConsultarCteAsync(emitente.Uf, amb, c.TipoEmissao, xml, ct); }
+        catch (ErroComunicacaoSefaz ex)
+        {
+            await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloCte, cteId, "CONSULTA", amb, c.TipoEmissao, c.TipoEmissao != 1,
+                                             c.Chave, null, ex.Message, null, xml, null, usuario, ct);
+            return Resultado<RespostaEventoSefaz>.Falha(ex.Message);
+        }
+        await RegistrarTransmissaoAsync(empresa, RegrasTms.ModeloCte, cteId, "CONSULTA", amb, c.TipoEmissao, c.TipoEmissao != 1,
+                                         c.Chave, resp.CStat, resp.Motivo, resp.Protocolo, xml, resp.XmlRetorno, usuario, ct);
+        if (resp.CStat == 101 && c.Situacao != "CANCELADO")
+            await _db.ExecutarAsync("UPDATE tms.cte SET situacao = 'CANCELADO', protocolo_cancelamento = @pr WHERE id = @id AND empresa_id = @e",
+                                    ct, ("pr", N(resp.Protocolo)), ("id", cteId), ("e", empresa));
+        return Resultado<RespostaEventoSefaz>.Ok(resp);
+    }
+
     public async Task<Resultado<(string NomeArquivo, string Xml)>> ObterXmlAutorizadoAsync(
         long empresa, string modelo, long documentoId, long usuario, CancellationToken ct = default)
     {

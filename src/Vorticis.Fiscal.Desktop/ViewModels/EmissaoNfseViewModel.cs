@@ -127,4 +127,14 @@ public partial class EmissaoNfseViewModel(IContexto contexto) : ModuloViewModel(
         var caminho = ArquivosGerados.Salvar(r.Valor.Nome, System.Text.Encoding.UTF8.GetBytes(r.Valor.Xml));
         Mensagem = $"XML salvo em: {caminho}";
     });
+
+    [RelayCommand]
+    private Task ImprimirDanfseAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.N is not { } n) { Erros.Add("Selecione a NFS-e na lista."); return; }
+        var r = await app.Fiscal().Nfse.DanfsePdfAsync(empresa, n.Id, Contexto.DescricaoEmpresa, Contexto.Sessao?.Nome ?? "", usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        var caminho = ArquivosGerados.Salvar(r.Valor.Nome, r.Valor.Pdf);
+        Mensagem = $"DANFSE (PDF) salvo em: {caminho}";
+    });
 }

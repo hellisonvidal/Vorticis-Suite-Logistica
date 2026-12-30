@@ -30,6 +30,15 @@ public sealed record RespostaEvento(int CStat, string Motivo)
 
 public sealed class ErroComunicacaoSefaz(string mensagem, Exception? interna = null) : Exception(mensagem, interna);
 
+/// <summary>Eventos oficiais de Manifestação do Destinatário (NT 2020.001).</summary>
+public enum TipoManifestacaoDestinatario
+{
+    Confirmacao = 210200,
+    Ciencia = 210210,
+    Desconhecimento = 210220,
+    OperacaoNaoRealizada = 210240,
+}
+
 public interface IClienteNfe
 {
     /// <summary>Consulta uma NF-e pela chave de acesso no Ambiente Nacional, como interessado (destinatário) identificado pelo CNPJ.</summary>
@@ -37,6 +46,12 @@ public interface IClienteNfe
 
     /// <summary>Manifestação do destinatário "Ciência da operação" (210210): libera o download do XML completo.</summary>
     Task<RespostaEvento> ManifestarCienciaAsync(string cnpj, string chave, CancellationToken ct = default);
+
+    /// <summary>Qualquer dos 4 eventos de manifestação do destinatário (210200, 210210, 210220, 210240).</summary>
+    Task<RespostaEvento> ManifestarAsync(string cnpj, string chave, TipoManifestacaoDestinatario tipo, string? justificativa = null, CancellationToken ct = default)
+        => tipo == TipoManifestacaoDestinatario.Ciencia
+            ? ManifestarCienciaAsync(cnpj, chave, ct)
+            : throw new NotSupportedException("Este cliente de NF-e suporta apenas Ciência da Operação.");
 }
 
 /// <summary>
@@ -72,10 +87,14 @@ public sealed class ClienteNfe(HttpClient http, X509Certificate2? certificado, b
         return LerDistribuicao(resposta);
     }
 
-    public async Task<RespostaEvento> ManifestarCienciaAsync(string cnpj, string chave, CancellationToken ct = default)
+    public Task<RespostaEvento> ManifestarCienciaAsync(string cnpj, string chave, CancellationToken ct = default)
+        => ManifestarAsync(cnpj, chave, TipoManifestacaoDestinatario.Ciencia, null, ct);
+
+    public async Task<RespostaEvento> ManifestarAsync(
+        string cnpj, string chave, TipoManifestacaoDestinatario tipo, string? justificativa = null, CancellationToken ct = default)
     {
         if (certificado is null) throw new InvalidOperationException("Certificado digital não informado.");
-        var evento = AssinarEvento(MontarCiencia(cnpj, chave, DateTimeOffset.Now, producao), certificado);
+        var evento = AssinarEvento(MontarManifestacao(cnpj, chave, tipo, justificativa, DateTimeOffset.Now, producao), certificado);
         var envio = $"<envEvento xmlns=\"{NsNfe}\" versao=\"1.00\"><idLote>{DateTime.Now:yyMMddHHmmss}</idLote>{evento}</envEvento>";
         var resposta = await PostarAsync(UrlEvento, NsEvento + "/nfeRecepcaoEvento",
             new XElement(XName.Get("nfeDadosMsg", NsEvento), XElement.Parse(envio)), ct);
@@ -89,11 +108,31 @@ public sealed class ClienteNfe(HttpClient http, X509Certificate2? certificado, b
            $"<CNPJ>{cnpj}</CNPJ><consChNFe><chNFe>{chave}</chNFe></consChNFe></distDFeInt>";
 
     public static string MontarCiencia(string cnpj, string chave, DateTimeOffset quando, bool producao)
+        => MontarManifestacao(cnpj, chave, TipoManifestacaoDestinatario.Ciencia, null, quando, producao);
+
+    public static string MontarManifestacao(
+        string cnpj, string chave, TipoManifestacaoDestinatario tipo, string? justificativa, DateTimeOffset quando, bool producao)
     {
-        var id = $"ID210210{chave}01";
+        var codigo = (int)tipo;
+        var desc = tipo switch
+        {
+            TipoManifestacaoDestinatario.Confirmacao => "Confirmacao da Operacao",
+            TipoManifestacaoDestinatario.Ciencia => "Ciencia da Operacao",
+            TipoManifestacaoDestinatario.Desconhecimento => "Desconhecimento da Operacao",
+            TipoManifestacaoDestinatario.OperacaoNaoRealizada => "Operacao nao Realizada",
+            _ => throw new ArgumentOutOfRangeException(nameof(tipo)),
+        };
+        var just = (justificativa ?? "").Trim();
+        if (tipo == TipoManifestacaoDestinatario.OperacaoNaoRealizada && just.Length < 15)
+            throw new ArgumentException("A justificativa para 'Operação não realizada' deve ter pelo menos 15 caracteres.");
+
+        var id = $"ID{codigo}{chave}01";
+        var xJust = tipo == TipoManifestacaoDestinatario.OperacaoNaoRealizada
+            ? $"<xJust>{System.Security.SecurityElement.Escape(just.Length > 255 ? just[..255] : just)}</xJust>"
+            : "";
         return $"<evento xmlns=\"{NsNfe}\" versao=\"1.00\"><infEvento Id=\"{id}\"><cOrgao>91</cOrgao><tpAmb>{(producao ? 1 : 2)}</tpAmb>" +
-               $"<CNPJ>{cnpj}</CNPJ><chNFe>{chave}</chNFe><dhEvento>{quando:yyyy-MM-ddTHH:mm:sszzz}</dhEvento><tpEvento>210210</tpEvento>" +
-               "<nSeqEvento>1</nSeqEvento><verEvento>1.00</verEvento><detEvento versao=\"1.00\"><descEvento>Ciencia da Operacao</descEvento>" +
+               $"<CNPJ>{cnpj}</CNPJ><chNFe>{chave}</chNFe><dhEvento>{quando:yyyy-MM-ddTHH:mm:sszzz}</dhEvento><tpEvento>{codigo}</tpEvento>" +
+               $"<nSeqEvento>1</nSeqEvento><verEvento>1.00</verEvento><detEvento versao=\"1.00\"><descEvento>{desc}</descEvento>{xJust}" +
                "</detEvento></infEvento></evento>";
     }
 

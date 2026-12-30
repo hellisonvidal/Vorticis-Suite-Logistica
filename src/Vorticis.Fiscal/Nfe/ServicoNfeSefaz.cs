@@ -3,12 +3,14 @@ using System.Text;
 using System.Xml.Linq;
 using Npgsql;
 using NpgsqlTypes;
+using Vorticis.Application.Relatorios;
 using Vorticis.Application.Seguranca;
 using Vorticis.Domain.Comum;
 using Vorticis.Domain.Seguranca;
 using Vorticis.Fiscal.Documentos;
 using Vorticis.Fiscal.Postgres;
 using Vorticis.Fiscal.Sefaz;
+using Vorticis.Infra.Relatorios;
 
 namespace Vorticis.Fiscal.Nfe;
 
@@ -30,7 +32,14 @@ public sealed record NovaNfe(
     string? InformacoesComplementares = null,
     string FormaPagamento = "01",
     decimal Frete = 0,
-    int ModalidadeFrete = 9);
+    int ModalidadeFrete = 9,
+    decimal Desconto = 0,
+    decimal Seguro = 0,
+    decimal OutrasDespesas = 0,
+    int Finalidade = 1,
+    string? ChaveReferenciada = null,
+    IReadOnlyList<DuplicataNfe>? Duplicatas = null,
+    TransportadoraNfe? Transportadora = null);
 
 public sealed record NfeEmitida(
     long Id,
@@ -158,7 +167,7 @@ public sealed class ServicoNfeSefaz(NpgsqlDataSource ds, Autorizador autorizador
         var nat = string.IsNullOrWhiteSpace(n.NaturezaOperacao) ? cfg.NaturezaOperacao : n.NaturezaOperacao.Trim();
         var codNumerico = GeradorNfeSefaz.GerarCodigoNumerico();
         var dados = new DadosXmlNfe(cfg.Ambiente, EndpointsNfeSefaz.EmissaoNormal, emissao, codNumerico, cfg.Serie, cfg.ProximoNumero,
-                                    nat, cfg.Crt, emitente, n.Destinatario, n.Itens, ibsCfg, n.InformacoesComplementares, n.FormaPagamento, n.Frete, n.ModalidadeFrete);
+                                    nat, cfg.Crt, emitente, n.Destinatario, n.Itens, ibsCfg, n.InformacoesComplementares, n.FormaPagamento, n.Frete, n.ModalidadeFrete, n.Desconto, n.Seguro, n.OutrasDespesas, n.Finalidade, n.ChaveReferenciada, n.Duplicatas, n.Transportadora);
         var erros = GeradorNfeSefaz.Validar(dados);
         if (erros.Count > 0) return Resultado<ResultadoEmissaoNfe>.Falha(erros);
 
@@ -552,6 +561,72 @@ public sealed class ServicoNfeSefaz(NpgsqlDataSource ds, Autorizador autorizador
         return await r.ReadAsync(ct)
             ? Resultado<(string, string)>.Ok(($"NFe-{r.GetString(0).Trim()}.xml", r.GetString(1)))
             : Resultado<(string, string)>.Falha("NF-e não encontrada.");
+    }
+
+    /// <summary>Gera o DANFE (Documento Auxiliar da NF-e) em PDF com chave de acesso, protocolo, destinatário, itens e tributos (incluindo IBS/CBS).</summary>
+    public async Task<Resultado<(string Nome, byte[] Pdf)>> DanfePdfAsync(
+        long empresa, long id, string empresaDescricao, string emitidoPor, long usuario, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<(string, byte[])>(usuario, empresa, Permissao.FiscalDocumentosConsultar, ct) is { } negado) return negado;
+        await using var cmd = ds.CreateCommand("""
+            SELECT ambiente, tipo_emissao, serie, numero, chave, protocolo, emissao, natureza_operacao,
+                   destinatario_documento, destinatario_nome, destinatario_uf, valor_produtos, valor_total,
+                   icms, pis, cofins, ibs, cbs, valor_frete, ipi, icms_st, situacao, xml_proc
+              FROM fiscal.nfe_emitida WHERE id = @i AND empresa_id = @e
+            """).Com("i", id).Com("e", empresa);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return Resultado<(string, byte[])>.Falha("NF-e não encontrada.");
+
+        int amb = r.GetInt16(0), tpEmis = r.GetInt16(1), serie = r.GetInt32(2);
+        long numero = r.GetInt64(3);
+        string chave = r.GetString(4).Trim(), prot = r.GetString(5), nat = r.GetString(7),
+               destDoc = r.GetString(8), destNome = r.GetString(9), destUf = r.GetString(10).Trim(),
+               sit = r.GetString(21), xmlProc = r.GetString(22);
+        var emissao = r.GetFieldValue<DateTimeOffset>(6);
+        decimal vProd = r.GetDecimal(11), vTot = r.GetDecimal(12), vIcms = r.GetDecimal(13), vPis = r.GetDecimal(14),
+                vCof = r.GetDecimal(15), vIbs = r.GetDecimal(16), vCbs = r.GetDecimal(17),
+                vFrete = r.GetDecimal(18), vIpi = r.GetDecimal(19), vSt = r.GetDecimal(20);
+
+        var chaveFmt = string.Join(" ", Enumerable.Range(0, chave.Length / 4).Select(k => chave.Substring(k * 4, 4)));
+        var linhasResumo = new List<LinhaRelatorio>
+        {
+            new(["Destinatário", $"{destNome} ({destDoc}) · UF {destUf}"]),
+            new(["Natureza da operação", nat]),
+            new(["Chave de acesso", chaveFmt]),
+            new(["Protocolo de autorização", $"{prot} · {(amb == 1 ? "Produção" : "HOMOLOGAÇÃO (SEM VALOR FISCAL)")}{(tpEmis != 1 ? $" · SVC-{(tpEmis == 6 ? "AN" : "RS")}" : "")}"]),
+            new(["Situação", sit]),
+        };
+        var tabDados = new TabelaRelatorio("Identificação da NF-e", [new("Campo", LarguraCm: 4.8), new("Valor")], linhasResumo);
+
+        var linhasItens = new List<LinhaRelatorio>();
+        try
+        {
+            var docXml = XDocument.Parse(xmlProc);
+            foreach (var prod in docXml.Descendants().Where(e => e.Name.LocalName == "prod"))
+            {
+                string G(string n) => prod.Elements().FirstOrDefault(e => e.Name.LocalName == n)?.Value ?? "";
+                decimal D(string n) => decimal.TryParse(G(n), System.Globalization.NumberStyles.Number, CultureInfoInvariant, out var v) ? v : 0m;
+                linhasItens.Add(new([G("cProd"), G("xProd"), G("NCM"), G("CFOP"), G("uCom"), D("qCom"), D("vUnCom"), D("vProd")]));
+            }
+        }
+        catch { /* XML parcial: mantém tabela vazia */ }
+        linhasItens.Add(new(["TOTAL", $"{linhasItens.Count} item(ns)", "", "", "", 0m, 0m, vProd], true));
+        var tabItens = new TabelaRelatorio("Produtos / Serviços",
+            [new("Cód.", LarguraCm: 1.5), new("Descrição"), new("NCM", LarguraCm: 2.0), new("CFOP", LarguraCm: 1.3),
+             new("Un.", LarguraCm: 1.1), new("Qtd.", TipoColuna.Valor, 1.8), new("V. unit.", TipoColuna.Valor, 2.2), new("Total", TipoColuna.Valor, 2.4)],
+            linhasItens);
+
+        var tabTotais = new TabelaRelatorio("Cálculo do Imposto",
+            [new("Produtos", TipoColuna.Valor), new("Frete", TipoColuna.Valor), new("ICMS", TipoColuna.Valor), new("IPI", TipoColuna.Valor),
+             new("ICMS-ST", TipoColuna.Valor), new("PIS/COFINS", TipoColuna.Valor), new("IBS/CBS", TipoColuna.Valor), new("Total NF-e", TipoColuna.Valor)],
+            [new([vProd, vFrete, vIcms, vIpi, vSt, vPis + vCof, vIbs + vCbs, vTot], true)],
+            amb == 2 ? "EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO — SEM VALOR FISCAL." : "Documento Auxiliar da Nota Fiscal Eletrônica — consulte pela chave no portal da SEFAZ.");
+
+        var doc = ExportacaoRelatorio.ParaPdf($"DANFE — NF-e {serie}-{numero}",
+            [empresaDescricao, $"Emissão {emissao.LocalDateTime:dd/MM/yyyy HH:mm} · Modelo 55 · Série {serie} · Nº {numero}",
+             $"Impresso em {DateTime.Now:dd/MM/yyyy HH:mm} por {emitidoPor}"],
+            [tabDados, tabItens, tabTotais], paisagem: true);
+        return Resultado<(string, byte[])>.Ok(($"DANFE-{chave}.pdf", new GeradorPdf().Gerar(doc).Conteudo));
     }
 
     private static readonly System.Globalization.CultureInfo CultureInfoInvariant = System.Globalization.CultureInfo.InvariantCulture;

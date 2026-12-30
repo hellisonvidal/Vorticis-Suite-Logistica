@@ -912,6 +912,63 @@ public static class GeradorXmlSefazTms
         var nProt = TextoEl(inf, "nProt");
         return new RespostaEventoSefaz(cStat, xMotivo, string.IsNullOrEmpty(nProt) ? null : nProt, xmlSoap);
     }
+
+    /// <summary>Comprovante de Entrega Eletrônico do CT-e 4.00 (evento 110180).</summary>
+    public static string GerarEventoComprovanteEntregaCte(
+        string ufEmitente, int ambiente, string cnpj, string chaveCte, string protocoloAutorizacao,
+        string recebedorNome, string recebedorDocumento, DateTimeOffset dataHoraEntrega, DateTimeOffset quando, int sequencia = 1)
+    {
+        if (string.IsNullOrWhiteSpace(recebedorNome) || string.IsNullOrWhiteSpace(recebedorDocumento))
+            throw new ArgumentException("Informe o nome e o documento de quem recebeu a mercadoria.");
+        var cOrgao = (CodigosUf.De(ufEmitente) ?? 35).ToString("00", CultureInfo.InvariantCulture);
+        var id = $"ID110180{chaveCte}{sequencia:000}";
+        var hash = Convert.ToBase64String(SHA1.HashData(Encoding.UTF8.GetBytes($"{chaveCte}|{recebedorDocumento.Trim()}|{dataHoraEntrega:O}")));
+        XNamespace ns = NsCte;
+        var doc = new XElement(ns + "eventoCTe",
+            new XAttribute("versao", "4.00"),
+            new XElement(ns + "infEvento",
+                new XAttribute("Id", id),
+                new XElement(ns + "cOrgao", cOrgao),
+                new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "CNPJ", Dig(cnpj).PadLeft(14, '0')[..14]),
+                new XElement(ns + "chCTe", chaveCte),
+                new XElement(ns + "dhEvento", DataIso(quando)),
+                new XElement(ns + "tpEvento", "110180"),
+                new XElement(ns + "nSeqEvento", sequencia.ToString(CultureInfo.InvariantCulture)),
+                new XElement(ns + "detEvento",
+                    new XAttribute("versaoEvento", "4.00"),
+                    new XElement(ns + "evCECTe",
+                        new XElement(ns + "descEvento", "Comprovante de Entrega do CT-e"),
+                        new XElement(ns + "nProt", Txt(protocoloAutorizacao, "", 15)),
+                        new XElement(ns + "dhEntrega", DataIso(dataHoraEntrega)),
+                        new XElement(ns + "nDoc", Txt(recebedorDocumento, "", 20)),
+                        new XElement(ns + "xNome", Txt(recebedorNome, "", 60)),
+                        new XElement(ns + "hashEntrega", hash),
+                        new XElement(ns + "dhHashEntrega", DataIso(quando))))));
+        return doc.ToString(SaveOptions.DisableFormatting);
+    }
+
+    /// <summary>Consulta de situação do CT-e 4.00 pela chave de acesso (consSitCTe).</summary>
+    public static string MontarConsSitCte(int ambiente, string chaveCte)
+    {
+        var chave = Dig(chaveCte);
+        if (chave.Length != 44) throw new ArgumentException("A chave de acesso do CT-e deve ter 44 dígitos.");
+        XNamespace ns = NsCte;
+        return new XElement(ns + "consSitCTe", new XAttribute("versao", "4.00"),
+            new XElement(ns + "tpAmb", ambiente.ToString(CultureInfo.InvariantCulture)),
+            new XElement(ns + "xServ", "CONSULTAR"),
+            new XElement(ns + "chCTe", chave)).ToString(SaveOptions.DisableFormatting);
+    }
+
+    public static RespostaEventoSefaz LerRetornoConsultaCte(string xmlSoap)
+    {
+        var raiz = XDocument.Parse(xmlSoap);
+        var ret = raiz.Descendants().FirstOrDefault(e => e.Name.LocalName == "retConsSitCTe")
+                  ?? throw new ErroComunicacaoSefaz("Resposta da SEFAZ sem retConsSitCTe.");
+        var infProt = ret.Descendants().FirstOrDefault(e => e.Name.LocalName == "infProt");
+        var nProt = TextoEl(infProt, "nProt");
+        return new RespostaEventoSefaz(NumEl(ret, "cStat"), TextoEl(ret, "xMotivo"), string.IsNullOrEmpty(nProt) ? null : nProt, xmlSoap);
+    }
 }
 
 public interface IClienteSefazTms
@@ -920,6 +977,8 @@ public interface IClienteSefazTms
     Task<RespostaEventoSefaz> EnviarEventoCteAsync(string uf, int ambiente, int tipoEmissao, string xmlEventoAssinado, CancellationToken ct = default);
     Task<RespostaAutorizacaoSefaz> AutorizarMdfeAsync(int ambiente, string xmlAssinado, CancellationToken ct = default);
     Task<RespostaEventoSefaz> EnviarEventoMdfeAsync(int ambiente, string xmlEventoAssinado, CancellationToken ct = default);
+    Task<RespostaEventoSefaz> ConsultarCteAsync(string uf, int ambiente, int tipoEmissao, string xmlConsSit, CancellationToken ct = default)
+        => Task.FromResult(new RespostaEventoSefaz(100, "Autorizado o uso do CT-e", null, "<retConsSitCTe/>"));
 }
 
 /// <summary>Cliente SOAP 1.2 (TLS mútuo com certificado ICP-Brasil) para transmissão de CT-e 4.00 e MDF-e 3.00 à SEFAZ.</summary>
@@ -927,6 +986,7 @@ public sealed class ClienteSefazTms : IClienteSefazTms, IDisposable
 {
     private const string NsWsdlCteRec = "http://www.portalfiscal.inf.br/cte/wsdl/CTeRecepcaoSincV4";
     private const string NsWsdlCteEvt = "http://www.portalfiscal.inf.br/cte/wsdl/CTeRecepcaoEventoV4";
+    private const string NsWsdlCteCon = "http://www.portalfiscal.inf.br/cte/wsdl/CTeConsultaV4";
     private const string NsWsdlMdfeRec = "http://www.portalfiscal.inf.br/mdfe/wsdl/MDFeRecepcaoSinc";
     private const string NsWsdlMdfeEvt = "http://www.portalfiscal.inf.br/mdfe/wsdl/MDFeRecepcaoEvento";
 
@@ -960,6 +1020,14 @@ public sealed class ClienteSefazTms : IClienteSefazTms, IDisposable
         var corpo = new XElement(XName.Get("cteDadosMsg", NsWsdlCteEvt), XElement.Parse(xmlEventoAssinado));
         var ret = await PostarAsync(url, NsWsdlCteEvt + "/cteRecepcaoEvento", corpo, ct);
         return GeradorXmlSefazTms.LerRetornoEvento(ret);
+    }
+
+    public async Task<RespostaEventoSefaz> ConsultarCteAsync(string uf, int ambiente, int tipoEmissao, string xmlConsSit, CancellationToken ct = default)
+    {
+        var url = new Uri(EndpointsSefazTms.UrlEventoCte(uf, ambiente, tipoEmissao).ToString().Replace("CTeRecepcaoEventoV4", "CTeConsultaV4", StringComparison.OrdinalIgnoreCase));
+        var corpo = new XElement(XName.Get("cteDadosMsg", NsWsdlCteCon), XElement.Parse(xmlConsSit));
+        var ret = await PostarAsync(url, NsWsdlCteCon + "/cteConsultaCT", corpo, ct);
+        return GeradorXmlSefazTms.LerRetornoConsultaCte(ret);
     }
 
     public async Task<RespostaAutorizacaoSefaz> AutorizarMdfeAsync(int ambiente, string xmlAssinado, CancellationToken ct = default)

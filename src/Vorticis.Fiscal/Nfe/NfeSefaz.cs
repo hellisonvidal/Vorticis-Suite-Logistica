@@ -45,6 +45,16 @@ public sealed record ItemNfe(
     public decimal ValorBruto => Math.Round(Quantidade * ValorUnitario, 2, MidpointRounding.AwayFromZero);
 }
 
+public sealed record DuplicataNfe(string Numero, DateOnly Vencimento, decimal Valor);
+
+public sealed record TransportadoraNfe(
+    string Documento,
+    string Nome,
+    string? InscricaoEstadual = null,
+    string? Endereco = null,
+    string? Municipio = null,
+    string? Uf = null);
+
 public sealed record DadosXmlNfe(
     int Ambiente,
     int TipoEmissao,
@@ -61,7 +71,14 @@ public sealed record DadosXmlNfe(
     string? InformacoesComplementares = null,
     string FormaPagamento = "01",
     decimal Frete = 0,
-    int ModalidadeFrete = 9);
+    int ModalidadeFrete = 9,
+    decimal Desconto = 0,
+    decimal Seguro = 0,
+    decimal OutrasDespesas = 0,
+    int Finalidade = 1,
+    string? ChaveReferenciada = null,
+    IReadOnlyList<DuplicataNfe>? Duplicatas = null,
+    TransportadoraNfe? Transportadora = null);
 
 public sealed record TotaisGeradosNfe(
     decimal ValorProdutos,
@@ -351,8 +368,14 @@ public static class GeradorNfeSefaz
                 || it.AliquotaIpi is < 0 or > 100 || it.AliquotaIcmsSt is < 0 or > 100 || it.MvaSt is < 0 or > 1000)
                 e.Add(p + "alíquotas devem estar entre 0% e 100% (MVA até 1000%).");
         }
-        if (d.Frete < 0) e.Add("Valor do frete não pode ser negativo.");
+        if (d.Frete < 0 || d.Desconto < 0 || d.Seguro < 0 || d.OutrasDespesas < 0)
+            e.Add("Frete, desconto, seguro e outras despesas não podem ser negativos.");
         if (d.ModalidadeFrete is not (>= 0 and <= 4 or 9)) e.Add("Modalidade de frete inválida (0 a 4 ou 9).");
+        if (d.Finalidade is < 1 or > 4) e.Add("Finalidade da NF-e inválida (1 Normal, 2 Complementar, 3 Ajuste, 4 Devolução).");
+        if (d.Finalidade == 4 && Dig(d.ChaveReferenciada).Length != 44)
+            e.Add("NF-e de devolução exige a chave de acesso (44 dígitos) da nota referenciada.");
+        if (!string.IsNullOrWhiteSpace(d.ChaveReferenciada) && Dig(d.ChaveReferenciada).Length != 44)
+            e.Add("A chave da NF-e referenciada deve ter 44 dígitos.");
         return e;
     }
 
@@ -391,7 +414,7 @@ public static class GeradorNfeSefaz
             E("tpEmis", d.TipoEmissao.ToString(CultureInfo.InvariantCulture)),
             E("cDV", chave[^1].ToString()),
             E("tpAmb", d.Ambiente.ToString(CultureInfo.InvariantCulture)),
-            E("finNFe", "1"),
+            E("finNFe", (d.Finalidade is >= 1 and <= 4 ? d.Finalidade : 1).ToString(CultureInfo.InvariantCulture)),
             E("indFinal", contribuinteDest ? "0" : "1"),
             E("indPres", "1"),
             E("procEmi", "0"),
@@ -402,6 +425,8 @@ public static class GeradorNfeSefaz
             ide.Add(E("dhCont", DataIso(d.Emissao)));
             ide.Add(E("xJust", "INDISPONIBILIDADE TEMPORARIA DA SEFAZ AUTORIZADORA DE ORIGEM"));
         }
+        if (Dig(d.ChaveReferenciada) is { Length: 44 } refChave)
+            ide.Add(E("NFref", E("refNFe", refChave)));
 
         XElement Endereco(string tag, ParteNfe p) => E(tag,
             E("xLgr", Txt(p.Logradouro, "NAO INFORMADO", 60)),
@@ -433,7 +458,7 @@ public static class GeradorNfeSefaz
 
         var simples = d.Crt is 1 or 4;
         var dets = new List<XElement>();
-        decimal totProd = 0m, totBcIcms = 0m, totIcms = 0m, totPis = 0m, totCofins = 0m, totIbsUf = 0m, totIbsMun = 0m, totCbs = 0m, totIpi = 0m, totBcSt = 0m, totSt = 0m, totFrete = 0m;
+        decimal totProd = 0m, totBcIcms = 0m, totIcms = 0m, totPis = 0m, totCofins = 0m, totIbsUf = 0m, totIbsMun = 0m, totCbs = 0m, totIpi = 0m, totBcSt = 0m, totSt = 0m, totFrete = 0m, totDesc = 0m, totSeg = 0m, totOutro = 0m;
         var incluirIbs = d.ParametrosIbsCbs is { IncluirNoXml: true };
 
         for (var i = 0; i < d.Itens.Count; i++)
@@ -446,9 +471,18 @@ public static class GeradorNfeSefaz
                 : i == d.Itens.Count - 1 ? R2(d.Frete - totFrete)
                 : R2(d.Frete * vProd / brutoTotal);
             totFrete += freteItem;
+            var descItem = d.Desconto <= 0 || brutoTotal <= 0 ? 0m
+                : i == d.Itens.Count - 1 ? R2(d.Desconto - totDesc) : R2(d.Desconto * vProd / brutoTotal);
+            totDesc += descItem;
+            var segItem = d.Seguro <= 0 || brutoTotal <= 0 ? 0m
+                : i == d.Itens.Count - 1 ? R2(d.Seguro - totSeg) : R2(d.Seguro * vProd / brutoTotal);
+            totSeg += segItem;
+            var outroItem = d.OutrasDespesas <= 0 || brutoTotal <= 0 ? 0m
+                : i == d.Itens.Count - 1 ? R2(d.OutrasDespesas - totOutro) : R2(d.OutrasDespesas * vProd / brutoTotal);
+            totOutro += outroItem;
             var vIpi = it.AliquotaIpi > 0 ? R2(vProd * it.AliquotaIpi / 100m) : 0m;
             totIpi += vIpi;
-            var baseIcms = vProd + freteItem;
+            var baseIcms = Math.Max(0m, vProd + freteItem + segItem + outroItem - descItem);
 
             XElement icmsGrupo;
             if (simples)
@@ -544,6 +578,9 @@ public static class GeradorNfeSefaz
                     E("qTrib", F4(it.Quantidade)),
                     E("vUnTrib", F4(it.ValorUnitario)),
                     freteItem > 0 ? E("vFrete", F2(freteItem)) : null,
+                    segItem > 0 ? E("vSeg", F2(segItem)) : null,
+                    descItem > 0 ? E("vDesc", F2(descItem)) : null,
+                    outroItem > 0 ? E("vOutro", F2(outroItem)) : null,
                     E("indTot", "1")),
                 E("imposto",
                     E("ICMS", icmsGrupo),
@@ -553,7 +590,7 @@ public static class GeradorNfeSefaz
                     ibsEl)));
         }
 
-        var totNf = totProd + totFrete + totIpi + totSt;
+        var totNf = Math.Max(0m, totProd + totFrete + totSeg + totOutro + totIpi + totSt - totDesc);
         var totalEl = E("total",
             E("ICMSTot",
                 E("vBC", F2(totBcIcms)),
@@ -566,14 +603,14 @@ public static class GeradorNfeSefaz
                 E("vFCPSTRet", "0.00"),
                 E("vProd", F2(totProd)),
                 E("vFrete", F2(totFrete)),
-                E("vSeg", "0.00"),
-                E("vDesc", "0.00"),
+                E("vSeg", F2(totSeg)),
+                E("vDesc", F2(totDesc)),
                 E("vII", "0.00"),
                 E("vIPI", F2(totIpi)),
                 E("vIPIDevol", "0.00"),
                 E("vPIS", F2(totPis)),
                 E("vCOFINS", F2(totCofins)),
-                E("vOutro", "0.00"),
+                E("vOutro", F2(totOutro)),
                 E("vNF", F2(totNf))),
             incluirIbs
                 ? E("IBSCBSTot",
@@ -592,7 +629,28 @@ public static class GeradorNfeSefaz
             ide, emit, dest);
         foreach (var det in dets) infNfe.Add(det);
         infNfe.Add(totalEl);
-        infNfe.Add(E("transp", E("modFrete", (d.ModalidadeFrete is >= 0 and <= 4 or 9 ? d.ModalidadeFrete : 9).ToString(CultureInfo.InvariantCulture))));
+        XElement? transpEl = null;
+        if (d.Transportadora is { } tr && !string.IsNullOrWhiteSpace(tr.Nome))
+        {
+            var docTr = Dig(tr.Documento);
+            transpEl = E("transporta",
+                docTr.Length == 14 ? E("CNPJ", docTr) : docTr.Length == 11 ? E("CPF", docTr) : null,
+                E("xNome", Txt(tr.Nome, "", 60)),
+                Dig(tr.InscricaoEstadual) is { Length: >= 2 } ieTr ? E("IE", ieTr) : null,
+                Opt(tr.Endereco, 60) is { } endTr ? E("xEnder", endTr) : null,
+                Opt(tr.Municipio, 60) is { } munTr ? E("xMun", munTr) : null,
+                Opt(tr.Uf, 2) is { } ufTr ? E("UF", ufTr.ToUpperInvariant()) : null);
+        }
+        infNfe.Add(E("transp",
+            E("modFrete", (d.ModalidadeFrete is >= 0 and <= 4 or 9 ? d.ModalidadeFrete : 9).ToString(CultureInfo.InvariantCulture)),
+            transpEl));
+        if (d.Duplicatas is { Count: > 0 } dups)
+        {
+            var cobr = E("cobr", E("fat", E("nFat", d.Numero.ToString(CultureInfo.InvariantCulture)), E("vOrig", F2(totNf)), E("vDesc", F2(totDesc)), E("vLiq", F2(totNf))));
+            foreach (var dup in dups)
+                cobr.Add(E("dup", E("nDup", Txt(dup.Numero, "001", 60)), E("dVenc", dup.Vencimento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), E("vDup", F2(dup.Valor))));
+            infNfe.Add(cobr);
+        }
         infNfe.Add(E("pag", E("detPag", E("tPag", tPag), E("vPag", F2(totNf)))));
         if (Opt(d.InformacoesComplementares, 5000) is { } infCpl)
             infNfe.Add(E("infAdic", E("infCpl", infCpl)));

@@ -113,8 +113,9 @@ Em vez de digitar as chaves, peso e valores, anexe os XML das notas fiscais que 
 - Depois de **emitido**, as notas do CT-e não mudam mais.
 - Se o remetente ou o destinatário não estiverem cadastrados, a mensagem avisa o nome: cadastre em *Cadastros › Clientes* (pode buscar os dados na Receita pelo CNPJ) e escolha no CT-e.
 
-**Eventos na SEFAZ e averbação do seguro (no CT-e):**
-- Em **Eventos na SEFAZ**, um CT-e autorizado pode ser **cancelado na SEFAZ** (evento `110111`, com justificativa de no mínimo 15 caracteres) ou receber **Carta de Correção** (evento `110110`, informando grupo, campo e novo valor).
+**Eventos na SEFAZ, DACTE e averbação do seguro (no CT-e):**
+- Em **Eventos na SEFAZ**, um CT-e autorizado pode ser **cancelado na SEFAZ** (evento `110111`, com justificativa de no mínimo 15 caracteres), receber **Carta de Correção** (evento `110110`, informando grupo, campo e novo valor), ter o **Comprovante de Entrega Eletrônico** (`110180`) transmitido e a **situação consultada** na SEFAZ.
+- **Imprimir (PDF)** gera o **DACTE** quando o CT-e já foi autorizado na SEFAZ (com protocolo, chave e IBS/CBS) ou a minuta interna enquanto digitado; no manifesto autorizado, gera o **DAMDFE**.
 - Em **Averbação do seguro de carga**, registre a averbadora/seguradora, o número de averbação, o protocolo e o valor segurado. Esse número de averbação é levado automaticamente no grupo de seguro do MDF-e na transmissão à SEFAZ.
 
 ## Manifestos de carga (MDF-e)

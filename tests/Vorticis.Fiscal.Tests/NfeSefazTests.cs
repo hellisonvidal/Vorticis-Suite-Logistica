@@ -188,6 +188,41 @@ public class NfeSefazTests
         Assert.Contains("Inutilizacao", EndpointsNfeSefaz.UrlServico("SP", 2, 1, EndpointsNfeSefaz.ServicoInutilizacao).ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Gera_nfe_devolucao_com_desconto_seguro_duplicatas_transportadora_e_manifestacao()
+    {
+        var refChave = new string('7', 44);
+        var dados = new DadosXmlNfe(2, 1, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.FromHours(-3)),
+            "12345678", 1, 88, "DEVOLUCAO DE MERCADORIA", 3,
+            new ParteNfe("11222333000181", "Ind Ltda", null, "110042490114", "SP", "3550308", "SAO PAULO"),
+            new ParteNfe("33000167000101", "Fornecedor Ltda", null, "110042490114", "SP", "3550308", "SAO PAULO"),
+            [new Nfe.ItemNfe("1", "Item devolvido", "84818099", "5202", "UN", 1m, 1000m, AliquotaIcms: 12m)],
+            null, null, "15", Frete: 50m, ModalidadeFrete: 0, Desconto: 30m, Seguro: 20m, OutrasDespesas: 10m,
+            Finalidade: 4, ChaveReferenciada: refChave,
+            Duplicatas: [new DuplicataNfe("001", new DateOnly(2026, 7, 15), 1050m)],
+            Transportadora: new TransportadoraNfe("33000167000101", "Transp Expresso LTDA", "110042490114", "Av Logistica 10", "SAO PAULO", "SP"));
+
+        var (_, xml, tot) = GeradorNfeSefaz.GerarXmlNfe(dados);
+        Assert.Equal(1050m, tot.ValorTotal);
+        Assert.Contains("<finNFe>4</finNFe>", xml);
+        Assert.Contains($"<refNFe>{refChave}</refNFe>", xml);
+        Assert.Contains("<vDesc>30.00</vDesc>", xml);
+        Assert.Contains("<vSeg>20.00</vSeg>", xml);
+        Assert.Contains("<vOutro>10.00</vOutro>", xml);
+        Assert.Contains("<cobr>", xml);
+        Assert.Contains("<nDup>001</nDup>", xml);
+        Assert.Contains("<transporta>", xml);
+
+        var conf = ClienteNfe.MontarManifestacao("11222333000181", refChave, TipoManifestacaoDestinatario.Confirmacao, null, DateTimeOffset.Now, false);
+        Assert.Contains("<tpEvento>210200</tpEvento>", conf);
+        var desc = ClienteNfe.MontarManifestacao("11222333000181", refChave, TipoManifestacaoDestinatario.Desconhecimento, null, DateTimeOffset.Now, false);
+        Assert.Contains("<tpEvento>210220</tpEvento>", desc);
+        Assert.Throws<ArgumentException>(() => ClienteNfe.MontarManifestacao("11222333000181", refChave, TipoManifestacaoDestinatario.OperacaoNaoRealizada, "curta", DateTimeOffset.Now, false));
+        var naoReal = ClienteNfe.MontarManifestacao("11222333000181", refChave, TipoManifestacaoDestinatario.OperacaoNaoRealizada, "Mercadoria devolvida integralmente no recebimento.", DateTimeOffset.Now, false);
+        Assert.Contains("<tpEvento>210240</tpEvento>", naoReal);
+        Assert.Contains("<xJust>", naoReal);
+    }
+
     private sealed class ManipuladorSoapFalso(Func<HttpRequestMessage, string> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

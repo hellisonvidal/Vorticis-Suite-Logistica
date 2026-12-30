@@ -92,7 +92,7 @@ A tela abre como **consulta**: escolha o **Período** e clique em **Consultar**.
 - **Cancelar NF-e (110111):** abra **Eventos e inutilização**, informe a justificativa (mínimo de 15 caracteres) e clique em **Cancelar NF-e** (cancela na SEFAZ e no Fiscal).
 - **Carta de Correção – CC-e (110110):** no mesmo painel, escreva o texto da correção (mínimo de 15 caracteres; até 20 por nota) e clique em **Enviar CC-e**. Não altera valores, impostos, destinatário nem datas.
 - **Inutilizar faixa:** quando uma numeração da série for pulada sem uso, informe série, número inicial, número final e justificativa (mínimo de 15 caracteres) e clique em **Inutilizar faixa**. Números já autorizados não podem ser inutilizados.
-- **Salvar XML (nfeProc):** grava o arquivo autorizado em disco.
+- **Imprimir DANFE (PDF) e Salvar XML (nfeProc):** gera o DANFE em PDF (com chave, protocolo, itens, tributos e IBS/CBS) ou grava o arquivo autorizado em disco.
 
 ### Emissão de NFS-e (Emissor Nacional)
 
