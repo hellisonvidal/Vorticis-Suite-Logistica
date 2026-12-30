@@ -97,6 +97,46 @@ public static class CalculadoraNota
         };
     }
 
+    /// <summary>
+    /// Rateia desconto, frete, seguro e outras despesas da nota proporcionalmente ao valor de cada item
+    /// (a última linha absorve a diferença de arredondamento) e recalcula o valor contábil dos itens.
+    /// </summary>
+    public static IReadOnlyList<ItemFiscal> RatearAcessorios(IReadOnlyList<ItemFiscal> itens, decimal desconto, decimal frete, decimal seguro, decimal outras)
+    {
+        if (itens.Count == 0) return itens;
+        var baseItens = itens.Select(Completar).ToList();
+        var somaProdutos = baseItens.Sum(i => i.ValorProduto);
+
+        decimal[] Distribuir(decimal total)
+        {
+            var valores = new decimal[baseItens.Count];
+            if (total == 0) return valores;
+            var acumulado = 0m;
+            for (var idx = 0; idx < baseItens.Count; idx++)
+            {
+                if (idx == baseItens.Count - 1)
+                    valores[idx] = Dinheiro.Arredondar(total - acumulado);
+                else
+                {
+                    var proporcao = somaProdutos > 0 ? baseItens[idx].ValorProduto / somaProdutos : 1m / baseItens.Count;
+                    valores[idx] = Dinheiro.Arredondar(total * proporcao);
+                    acumulado += valores[idx];
+                }
+            }
+            return valores;
+        }
+
+        var dDesc = Distribuir(desconto);
+        var dFrete = Distribuir(frete);
+        var dSeg = Distribuir(seguro);
+        var dOutras = Distribuir(outras);
+
+        var resultado = new List<ItemFiscal>(baseItens.Count);
+        for (var idx = 0; idx < baseItens.Count; idx++)
+            resultado.Add(Completar(baseItens[idx] with { Desconto = dDesc[idx], Frete = dFrete[idx], Seguro = dSeg[idx], Outras = dOutras[idx] }));
+        return resultado;
+    }
+
     /// <summary>Diferenças (texto) entre os totais informados e os calculados pelos itens; vazio quando conferem (tolerância de um centavo).</summary>
     public static IReadOnlyList<string> Conferir(TotaisDocumento informado, TotaisDocumento calculado)
     {

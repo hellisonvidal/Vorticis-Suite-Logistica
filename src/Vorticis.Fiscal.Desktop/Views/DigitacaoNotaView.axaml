@@ -233,7 +233,25 @@
       </TabItem>
       <TabItem Header="Duplicatas">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="5">
+          <StackPanel Spacing="6">
+            <Border BorderBrush="#D0D5DD" BorderThickness="1" Padding="8,6" CornerRadius="4" Background="#F8FAFC" IsEnabled="{Binding PodeEditar}">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="grupo" Text="Descontos, frete, seguro e outras despesas da nota" Margin="0" />
+                <TextBlock Text="Informe os valores acessórios da nota (rateados automaticamente nos itens ao aplicar, gerar parcelas ou gravar a nota)."
+                           FontSize="11" Foreground="#5A6478" TextWrapping="Wrap" />
+                <WrapPanel Orientation="Horizontal">
+                  <StackPanel Classes="campo" Width="125"><TextBlock Classes="rot" Text="Desconto" /><TextBox Text="{Binding DescontoNota}" Watermark="0,00" /></StackPanel>
+                  <StackPanel Classes="campo" Width="125"><TextBlock Classes="rot" Text="Frete" /><TextBox Text="{Binding FreteNota}" Watermark="0,00" /></StackPanel>
+                  <StackPanel Classes="campo" Width="125"><TextBlock Classes="rot" Text="Seguro" /><TextBox Text="{Binding SeguroNota}" Watermark="0,00" /></StackPanel>
+                  <StackPanel Classes="campo" Width="140"><TextBlock Classes="rot" Text="Outras despesas" /><TextBox Text="{Binding OutrasDespesasNota}" Watermark="0,00" /></StackPanel>
+                  <Button Classes="mini accent" Content="Aplicar à nota" Command="{Binding AplicarValoresAcessoriosCommand}"
+                          VerticalAlignment="Bottom" Height="26" Margin="4,0,0,4"
+                          ToolTip.Tip="Rateia desconto, frete, seguro e outras despesas proporcionalmente nos itens e atualiza o total da nota" />
+                </WrapPanel>
+                <TextBlock Text="{Binding Totais}" FontSize="11.5" Foreground="#1F3A5F" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
             <TextBlock Classes="grupo" Text="Forma de pagamento e parcelas (duplicatas a pagar ou a receber da nota)" />
       
         <StackPanel Spacing="4">

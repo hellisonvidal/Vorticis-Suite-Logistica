@@ -33,6 +33,17 @@ public class DigitacaoCalculosTests
     }
 
     [Fact]
+    public void Rateio_de_desconto_frete_seguro_e_outras_despesas_preserva_centavos()
+    {
+        var zero = new TotaisDocumento(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0);
+        var itens = new[] { Item(1, 100m), Item(1, 100m), Item(1, 100m) };
+        var rateados = CalculadoraNota.RatearAcessorios(itens, desconto: 10m, frete: 25m, seguro: 5m, outras: 10m);
+        var totais = CalculadoraNota.Totalizar(rateados, zero);
+        Assert.Equal((300m, 10m, 25m, 5m, 10m, 330m), (totais.Produtos, totais.Desconto, totais.Frete, totais.Seguro, totais.Outras, totais.Total));
+        Assert.Empty(CalculadoraNota.Conferir(totais, totais));
+    }
+
+    [Fact]
     public void Gtin_e_chave_validam_o_digito_verificador()
     {
         Assert.True(ValidadorGtin.Valido("7891000100103"));

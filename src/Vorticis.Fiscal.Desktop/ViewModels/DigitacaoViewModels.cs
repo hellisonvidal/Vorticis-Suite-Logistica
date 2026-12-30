@@ -241,6 +241,10 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     [ObservableProperty] private string _parcelasQuantidade = "1";
     [ObservableProperty] private DateTime? _parcelasPrimeiroVencimento = DateTime.Today.AddDays(30);
     [ObservableProperty] private string _parcelasIntervalo = "30";
+    [ObservableProperty] private string _descontoNota = "";
+    [ObservableProperty] private string _freteNota = "";
+    [ObservableProperty] private string _seguroNota = "";
+    [ObservableProperty] private string _outrasDespesasNota = "";
 
     /// <summary>Formas de pagamento ativas (Cadastros › Formas de pagamento): escolher uma gera as duplicatas pelos prazos dela.</summary>
     public ObservableCollection<OpcaoFormaPagamento> FormasPagamento { get; } = [new(null, "(sem forma de pagamento)")];
@@ -257,6 +261,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     private void AplicarForma(FormaPagamento f)
     {
         Erros.Clear();
+        if (!AplicarAcessoriosNosItens(notificar: false)) return;
         var total = CalcularTotais().Total;
         if (total <= 0) { Mensagem = $"Forma \"{f.Descricao}\" escolhida: as parcelas serão geradas ao incluir os itens (use Gerar pela forma)."; return; }
         Parcelas.Clear();
@@ -474,9 +479,74 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         Contabilizado = d.Contabilizado;
         SituacaoDocumento = d.Contabilizado ? "Nota contabilizada: somente consulta (use \"Desfazer contabilização e excluir\" para removê-la, ou desfaça a contabilização para alterar)"
             : d.Importado ? $"Nota importada de XML {d.Numero}: só a escrituração pode ser alterada" : $"Alterando a nota {d.Numero}";
-        AtualizarTotais();
+        AtualizarTotais(sincronizarAcessorios: true);
         Erros.Clear();
         Mensagem = null;
+    }
+
+    private static string FormatarValorCampo(decimal v) => v == 0 ? "" : v.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+
+    private bool LerValorAcessorio(string texto, string nome, out decimal valor)
+    {
+        valor = 0;
+        if (string.IsNullOrWhiteSpace(texto)) return true;
+        if (Numeros.LerValor(texto) is not { } lido || lido < 0)
+        {
+            Erros.Add($"{nome} inválido (informe um valor maior ou igual a zero).");
+            return false;
+        }
+        valor = lido;
+        return true;
+    }
+
+    /// <summary>Rateia desconto, frete, seguro e outras despesas nos itens quando alterados na aba Duplicatas.</summary>
+    private bool AplicarAcessoriosNosItens(bool notificar)
+    {
+        if (!LerValorAcessorio(DescontoNota, "Desconto", out var desc)
+            | !LerValorAcessorio(FreteNota, "Frete", out var frete)
+            | !LerValorAcessorio(SeguroNota, "Seguro", out var seguro)
+            | !LerValorAcessorio(OutrasDespesasNota, "Outras despesas", out var outras))
+            return false;
+
+        var atual = CalcularTotais();
+        var mudou = Math.Abs(desc - atual.Desconto) > 0.001m
+                 || Math.Abs(frete - atual.Frete) > 0.001m
+                 || Math.Abs(seguro - atual.Seguro) > 0.001m
+                 || Math.Abs(outras - atual.Outras) > 0.001m;
+        if (!mudou)
+        {
+            if (notificar) Mensagem = $"Totais já atualizados. Total da nota: {Numeros.Moeda(atual.Total)}.";
+            return true;
+        }
+        if (Itens.Count == 0)
+        {
+            if (notificar) Erros.Add("Inclua ao menos um item na aba Itens antes de aplicar descontos ou despesas à nota.");
+            return !notificar;
+        }
+
+        var rateados = CalculadoraNota.RatearAcessorios([.. Itens.Select(i => i.Item)], desc, frete, seguro, outras);
+        if (rateados.Any(i => i.ValorContabil < 0))
+        {
+            Erros.Add("O desconto informado deixou o valor contábil de algum item negativo.");
+            return false;
+        }
+        for (var i = 0; i < rateados.Count; i++) Itens[i] = Linha(rateados[i]);
+        AtualizarTotais(sincronizarAcessorios: true);
+        if (notificar)
+        {
+            var novoTotal = CalcularTotais().Total;
+            Mensagem = $"Valores acessórios aplicados à nota. Novo total: {Numeros.Moeda(novoTotal)}."
+                     + (Parcelas.Count > 0 ? " Clique em Gerar parcelas ou Gerar pela forma para atualizar os valores das duplicatas." : "");
+        }
+        return true;
+    }
+
+    [RelayCommand]
+    private void AplicarValoresAcessorios()
+    {
+        Erros.Clear();
+        Mensagem = null;
+        AplicarAcessoriosNosItens(notificar: true);
     }
 
     /// <summary>Gera N parcelas iguais a partir do total da nota, com o intervalo em dias informado (a última absorve a diferença do arredondamento).</summary>
@@ -485,6 +555,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     {
         Erros.Clear();
         Mensagem = null;
+        if (!AplicarAcessoriosNosItens(notificar: false)) return;
         if (!int.TryParse(ParcelasQuantidade.Trim(), out var n) || n is < 1 or > 120) { Erros.Add("Informe a quantidade de parcelas (de 1 a 120)."); return; }
         if (!int.TryParse(ParcelasIntervalo.Trim(), out var dias) || dias is < 0 or > 365) { Erros.Add("Informe o intervalo entre as parcelas em dias (de 0 a 365)."); return; }
         var total = CalcularTotais().Total;
@@ -508,6 +579,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         _retencoes = _retencoes with { IssRetido = false, RetPis = 0, RetCofins = 0, RetCsll = 0, Irrf = 0, RetPrev = 0 };
         (Modelo, Serie, Numero, Chave, Emissao, DataLivro, Natureza, Participante, TotalInformado) =
             (ModeloFixo is { } fixo ? ModelosValores.ToList().IndexOf(fixo) : 0, "1", "", "", DateTime.Today, DateTime.Today, "", "", "");
+        (DescontoNota, FreteNota, SeguroNota, OutrasDespesasNota) = ("", "", "", "");
         _suprimirBusca = false;
         (_novoParticipante, TemNovoParticipante, ParticipanteInfo) = (null, false, "");
         (Observacoes, ContaDebito, ContaCredito, EscProduto, Importada) = ("", "", "", "", false);
@@ -528,12 +600,15 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
 
     private TotaisDocumento CalcularTotais() => CalculadoraNota.Totalizar(Itens.Select(i => i.Item), _retencoes);
 
-    private void AtualizarTotais()
+    private void AtualizarTotais(bool sincronizarAcessorios = false)
     {
         OnPropertyChanged(nameof(TemItensImobilizado));
         var t = CalcularTotais();
-        Totais = $"Produtos {Numeros.Moeda(t.Produtos)} · Desconto {Numeros.Moeda(t.Desconto)} · Frete {Numeros.Moeda(t.Frete)} · IPI {Numeros.Moeda(t.Ipi)} · ICMS {Numeros.Moeda(t.Icms)} · " +
-                 $"ICMS-ST {Numeros.Moeda(t.IcmsSt)} · PIS {Numeros.Moeda(t.Pis)} · COFINS {Numeros.Moeda(t.Cofins)} · ISS {Numeros.Moeda(t.Iss)} · TOTAL DA NOTA {Numeros.Moeda(t.Total)}";
+        if (sincronizarAcessorios)
+            (DescontoNota, FreteNota, SeguroNota, OutrasDespesasNota) =
+                (FormatarValorCampo(t.Desconto), FormatarValorCampo(t.Frete), FormatarValorCampo(t.Seguro), FormatarValorCampo(t.Outras));
+        Totais = $"Produtos {Numeros.Moeda(t.Produtos)} · Desconto {Numeros.Moeda(t.Desconto)} · Frete {Numeros.Moeda(t.Frete)} · Seguro {Numeros.Moeda(t.Seguro)} · Outras desp. {Numeros.Moeda(t.Outras)} · " +
+                 $"IPI {Numeros.Moeda(t.Ipi)} · ICMS {Numeros.Moeda(t.Icms)} · ICMS-ST {Numeros.Moeda(t.IcmsSt)} · PIS {Numeros.Moeda(t.Pis)} · COFINS {Numeros.Moeda(t.Cofins)} · ISS {Numeros.Moeda(t.Iss)} · TOTAL DA NOTA {Numeros.Moeda(t.Total)}";
     }
 
     // ------------------------------------------------------------------ itens
@@ -588,7 +663,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         else Itens.Add(new ItemNotaLinha(novo with { Numero = Itens.Count + 1 }));
         Item.Limpar();
         ItemSelecionado = null;
-        AtualizarTotais();
+        AtualizarTotais(sincronizarAcessorios: true);
     });
 
     [RelayCommand]
@@ -598,7 +673,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         Itens.Remove(s);
         for (var i = 0; i < Itens.Count; i++) Itens[i] = new ItemNotaLinha(Itens[i].Item with { Numero = i + 1 });
         Item.Limpar();
-        AtualizarTotais();
+        AtualizarTotais(sincronizarAcessorios: true);
     }
 
     // ------------------------------------------------------------------ gravação
@@ -608,6 +683,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     {
         if (Importada) { Erros.Add("Nota importada de XML: use \"Gravar escrituração\" (os dados do XML não podem ser alterados)."); return; }
         if (string.IsNullOrWhiteSpace(Participante)) { Erros.Add($"Informe o {RotuloParticipante.ToLowerInvariant()}."); return; }
+        if (!AplicarAcessoriosNosItens(notificar: false)) return;
         var part = await ResolverParticipanteAsync(app, empresa, usuario);
         if (part is null) return;
         _participanteId = part.Value.Id;
