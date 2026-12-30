@@ -4,51 +4,30 @@
   <!-- Faturamento › Emissão de NFS-e (Emissor Nacional) -->
   <DockPanel Margin="8">
     <c:MensagensView DockPanel.Dock="Bottom" Margin="0,6,0,0" />
-    <ScrollViewer DockPanel.Dock="Top" MaxHeight="430">
+    <ScrollViewer DockPanel.Dock="Top" MaxHeight="380">
       <StackPanel Spacing="8">
-        <TextBlock Classes="titulo" Text="Emissão de NFS-e (Emissor Nacional)" />
-        <Expander Header="Configuração do prestador" IsExpanded="False">
-          <StackPanel Spacing="6" Margin="4">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Ambiente" VerticalAlignment="Center" />
-              <ComboBox ItemsSource="{Binding Ambientes}" SelectedIndex="{Binding AmbienteIdx}" Width="230" />
-              <TextBlock Text="Série" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding Serie}" Minimum="1" Maximum="99999" FormatString="0" Width="110" />
-              <TextBlock Text="Próximo número" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding ProximoNumero}" Minimum="1" FormatString="0" Width="140" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Município emissor (IBGE)" VerticalAlignment="Center" />
-              <TextBox Text="{Binding MunicipioEmissor}" Width="110" MaxLength="7" />
-              <TextBlock Text="Inscrição municipal" VerticalAlignment="Center" />
-              <TextBox Text="{Binding InscricaoMunicipal}" Width="140" />
-              <TextBlock Text="Simples Nacional" VerticalAlignment="Center" />
-              <ComboBox ItemsSource="{Binding OpcoesSimples}" SelectedIndex="{Binding SimplesIdx}" Width="170" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="Código de tributação nacional (6 dígitos)" VerticalAlignment="Center" />
-              <TextBox Text="{Binding CodigoTribNacional}" Width="100" MaxLength="6" />
-              <TextBlock Text="Alíquota do ISS (%)" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding AliquotaIss}" Minimum="0" Maximum="5" Increment="0.5" FormatString="0.00" Width="120" />
-              <Button Content="Gravar configuração" Command="{Binding GravarConfiguracaoCommand}" IsEnabled="{Binding PodeEmitir}" />
-            </StackPanel>
-          </StackPanel>
-        </Expander>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="titulo" Text="Emissão de NFS-e (Emissor Nacional)" VerticalAlignment="Center" />
+          <Button Content="Parâmetros de emissão" Command="{Binding AbrirParametrosCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding ResumoConfiguracao}" FontSize="11" Foreground="#44506A" TextWrapping="Wrap" />
         <Expander Header="Nova NFS-e" IsExpanded="True">
           <StackPanel Spacing="6" Margin="4">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="CPF/CNPJ do tomador" VerticalAlignment="Center" />
-              <TextBox Text="{Binding TomadorDocumento}" Width="160" />
+              <TextBox Text="{Binding TomadorDocumento}" Width="150" />
               <TextBlock Text="Nome" VerticalAlignment="Center" />
-              <TextBox Text="{Binding TomadorNome}" Width="280" />
+              <TextBox Text="{Binding TomadorNome}" Width="260" />
               <TextBlock Text="Município (IBGE)" VerticalAlignment="Center" />
               <TextBox Text="{Binding TomadorMunicipio}" Width="90" MaxLength="7" />
               <TextBlock Text="E-mail" VerticalAlignment="Center" />
-              <TextBox Text="{Binding TomadorEmail}" Width="200" />
+              <TextBox Text="{Binding TomadorEmail}" Width="190" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="Descrição do serviço" VerticalAlignment="Center" />
-              <TextBox Text="{Binding Descricao}" Width="520" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" />
+              <TextBox Text="{Binding Descricao}" Width="480" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" />
+              <TextBlock Text="cTribNac (6 díg.)" VerticalAlignment="Center" />
+              <TextBox Text="{Binding CodigoTribServico}" Width="90" MaxLength="6" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="Valor (R$)" VerticalAlignment="Center" />
@@ -79,9 +58,10 @@
         <DataGridTextColumn Header="Emissão" Binding="{ReflectionBinding Emissao}" Width="130" />
         <DataGridTextColumn Header="Tomador" Binding="{ReflectionBinding Tomador}" Width="*" />
         <DataGridTextColumn Header="Valor" Binding="{ReflectionBinding Valor}" Width="100" />
-        <DataGridTextColumn Header="Ambiente" Binding="{ReflectionBinding Ambiente}" Width="110" />
-        <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="100" />
-        <DataGridTextColumn Header="Chave de acesso" Binding="{ReflectionBinding Chave}" Width="300" />
+        <DataGridTextColumn Header="IBS / CBS" Binding="{ReflectionBinding IbsCbs}" Width="150" />
+        <DataGridTextColumn Header="Ambiente" Binding="{ReflectionBinding Ambiente}" Width="105" />
+        <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="95" />
+        <DataGridTextColumn Header="Chave de acesso" Binding="{ReflectionBinding Chave}" Width="280" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

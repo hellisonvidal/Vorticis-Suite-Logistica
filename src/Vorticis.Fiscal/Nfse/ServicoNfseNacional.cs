@@ -10,10 +10,10 @@ using Vorticis.Fiscal.Sefaz;
 
 namespace Vorticis.Fiscal.Nfse;
 
-/// <summary>Configuração da emissão de NFS-e nacional da empresa (Fiscal › Configuração da NFS-e).</summary>
+/// <summary>Configuração da emissão de NFS-e nacional da empresa (Configurações › Parâmetros de emissão).</summary>
 public sealed record ConfiguracaoNfse(
     int Ambiente = 2, int Serie = 1, long ProximoNumero = 1, string? CodigoMunicipioEmissor = null, string? InscricaoMunicipal = null,
-    int OptanteSimples = 3, int RegimeEspecial = 0, string? CodigoTribNacional = null, decimal AliquotaIss = 0);
+    int OptanteSimples = 3, int RegimeEspecial = 0, string? CodigoTribNacional = null, decimal AliquotaIss = 0, bool IncluirIbsCbs = true);
 
 /// <summary>Pedido de emissão: o que o usuário digita na tela (o resto vem da configuração e da empresa).</summary>
 public sealed record NovaNfse(
@@ -22,7 +22,8 @@ public sealed record NovaNfse(
 
 public sealed record NfseEmitida(
     long Id, int Ambiente, int Serie, long NumeroDps, string Chave, DateTimeOffset Emissao, DateOnly Competencia, string TomadorDocumento, string TomadorNome,
-    string Descricao, decimal Valor, decimal AliquotaIss, bool Cancelada, DateTimeOffset? CanceladaEm, string? MotivoCancelamento);
+    string Descricao, decimal Valor, decimal AliquotaIss, bool Cancelada, DateTimeOffset? CanceladaEm, string? MotivoCancelamento,
+    decimal Ibs = 0, decimal Cbs = 0);
 
 /// <summary>Resultado de emitir: a nota e, quando a escrituração fiscal falhar, um aviso (a nota já está autorizada na Sefin).</summary>
 public sealed record ResultadoEmissaoNfse(NfseEmitida Nota, string? Aviso);
@@ -46,12 +47,14 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
     {
         if (await autorizador.NegarAsync<ConfiguracaoNfse>(usuario, empresa, Permissao.FiscalDocumentosConsultar, ct) is { } negado) return negado;
         await using var cmd = ds.CreateCommand("""
-            SELECT ambiente, serie, proximo_numero, cod_municipio_emissor, inscricao_municipal, optante_simples, regime_especial, codigo_trib_nacional, aliquota_iss
+            SELECT ambiente, serie, proximo_numero, cod_municipio_emissor, inscricao_municipal, optante_simples, regime_especial,
+                   codigo_trib_nacional, aliquota_iss, incluir_ibs_cbs
               FROM fiscal.nfse_configuracao WHERE empresa_id = @e
             """).Com("e", empresa);
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
-                return Resultado<ConfiguracaoNfse>.Ok(new ConfiguracaoNfse(r.GetInt16(0), r.GetInt32(1), r.GetInt64(2), r.Texto(3), r.Texto(4), r.GetInt16(5), r.GetInt16(6), r.Texto(7), r.GetDecimal(8)));
+                return Resultado<ConfiguracaoNfse>.Ok(new ConfiguracaoNfse(
+                    r.GetInt16(0), r.GetInt32(1), r.GetInt64(2), r.Texto(3), r.Texto(4), r.GetInt16(5), r.GetInt16(6), r.Texto(7), r.GetDecimal(8), r.GetBoolean(9)));
         var (_, municipio, im) = await EmpresaAsync(empresa, ct);   // ainda não configurada: sugere o município e a inscrição do cadastro da empresa
         return Resultado<ConfiguracaoNfse>.Ok(new ConfiguracaoNfse(CodigoMunicipioEmissor: municipio, InscricaoMunicipal: im));
     }
@@ -81,17 +84,18 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
                 await Sql.DefinirUsuarioAsync(con, tx, usuario, ct);
                 await using var cmd = new NpgsqlCommand("""
                     INSERT INTO fiscal.nfse_configuracao (empresa_id, ambiente, serie, proximo_numero, cod_municipio_emissor, inscricao_municipal, optante_simples,
-                                                          regime_especial, codigo_trib_nacional, aliquota_iss)
-                    VALUES (@e, @amb, @s, @n, @mun, @im, @op, @re, @ct, @al)
+                                                          regime_especial, codigo_trib_nacional, aliquota_iss, incluir_ibs_cbs)
+                    VALUES (@e, @amb, @s, @n, @mun, @im, @op, @re, @ct, @al, @ibs)
                     ON CONFLICT (empresa_id) DO UPDATE SET
                         ambiente = EXCLUDED.ambiente, serie = EXCLUDED.serie, proximo_numero = EXCLUDED.proximo_numero,
                         cod_municipio_emissor = EXCLUDED.cod_municipio_emissor, inscricao_municipal = EXCLUDED.inscricao_municipal,
                         optante_simples = EXCLUDED.optante_simples, regime_especial = EXCLUDED.regime_especial,
-                        codigo_trib_nacional = EXCLUDED.codigo_trib_nacional, aliquota_iss = EXCLUDED.aliquota_iss
+                        codigo_trib_nacional = EXCLUDED.codigo_trib_nacional, aliquota_iss = EXCLUDED.aliquota_iss,
+                        incluir_ibs_cbs = EXCLUDED.incluir_ibs_cbs
                     """, con, tx)
                     .Com("e", empresa).Com("amb", (short)c.Ambiente).Com("s", c.Serie).Com("n", c.ProximoNumero).Com("mun", mun)
                     .ComTexto("im", Digitos(c.InscricaoMunicipal)).Com("op", (short)c.OptanteSimples).Com("re", (short)c.RegimeEspecial)
-                    .Com("ct", NpgsqlDbType.Char, trib.Length == 0 ? null : trib).Com("al", c.AliquotaIss);
+                    .Com("ct", NpgsqlDbType.Char, trib.Length == 0 ? null : trib).Com("al", c.AliquotaIss).Com("ibs", c.IncluirIbsCbs);
                 await cmd.ExecuteNonQueryAsync(ct);
                 await tx.CommitAsync(ct);
                 return true;
@@ -114,14 +118,18 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
         var (cnpj, municipioEmpresa, _) = await EmpresaAsync(empresa, ct);
         if (cnpj is null) return Resultado<ResultadoEmissaoNfse>.Falha("Empresa não encontrada.");
         if (Digitos(cfg.CodigoMunicipioEmissor).Length != 7)
-            return Resultado<ResultadoEmissaoNfse>.Falha("Antes de emitir, preencha a configuração da NFS-e (município emissor, Simples Nacional e série).");
+            return Resultado<ResultadoEmissaoNfse>.Falha("Antes de emitir, preencha os parâmetros da NFS-e em Configurações › Parâmetros de emissão.");
+
+        TributosIbsCbsFiscal? ibsCbs = null;
+        if (cfg.IncluirIbsCbs && await CalculadoraIbsCbsFiscal.ConsultarParametroLegalAsync(ds, CalculadoraIbsCbsFiscal.ChaveNfse, n.Competencia, ct) is { IncluirNoXml: true } pIbs)
+            ibsCbs = CalculadoraIbsCbsFiscal.Calcular(n.Valor, pIbs);
 
         var trib = Digitos(n.CodigoTribNacional).Length == 6 ? Digitos(n.CodigoTribNacional) : Digitos(cfg.CodigoTribNacional);
         var dados = new DadosDps(
             cfg.Ambiente, Digitos(cfg.CodigoMunicipioEmissor), cfg.Serie, cfg.ProximoNumero, DateTimeOffset.Now, n.Competencia,
             new PrestadorDps(cnpj, cfg.InscricaoMunicipal, cfg.OptanteSimples, cfg.RegimeEspecial), n.Tomador,
             Digitos(n.CodigoMunicipioPrestacao).Length == 7 ? Digitos(n.CodigoMunicipioPrestacao) : Digitos(municipioEmpresa ?? cfg.CodigoMunicipioEmissor),
-            trib, n.Descricao, n.Valor, 1, n.RetencaoIss, n.AliquotaIss ?? cfg.AliquotaIss, VersaoApp);
+            trib, n.Descricao, n.Valor, 1, n.RetencaoIss, n.AliquotaIss ?? cfg.AliquotaIss, VersaoApp, ibsCbs);
         var erros = GeradorNfseNacional.Validar(dados);
         if (erros.Count > 0) return Resultado<ResultadoEmissaoNfse>.Falha(erros);
 
@@ -154,14 +162,20 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
                 long id;
                 await using (var ins = new NpgsqlCommand("""
                     INSERT INTO fiscal.nfse_emitida (empresa_id, ambiente, serie, numero_dps, id_dps, chave, emissao, competencia, tomador_documento, tomador_nome, tomador_email,
-                                                     codigo_trib_nacional, descricao, valor_servico, aliquota_iss, retencao_iss, xml_dps, xml_nfse, emitida_por)
-                    VALUES (@e, @amb, @s, @n, @idd, @ch, @em, @comp, @td, @tn, @te, @ct, @de, @v, @al, @ret, @xd, @xn, @u)
+                                                     codigo_trib_nacional, descricao, valor_servico, aliquota_iss, retencao_iss,
+                                                     ibs_uf_pct, ibs_mun_pct, ibs, cbs_pct, cbs, cst_ibs_cbs, class_trib_ibs_cbs,
+                                                     xml_dps, xml_nfse, emitida_por)
+                    VALUES (@e, @amb, @s, @n, @idd, @ch, @em, @comp, @td, @tn, @te, @ct, @de, @v, @al, @ret,
+                            @iuf, @imun, @ibs, @cpct, @cbs, @icst, @icls, @xd, @xn, @u)
                     RETURNING id
                     """, con, tx)
                     .Com("e", empresa).Com("amb", (short)cfg.Ambiente).Com("s", cfg.Serie).Com("n", cfg.ProximoNumero).Com("idd", idDps).Com("ch", NpgsqlDbType.Char, chave)
                     .Com("em", dados.Emissao).Com("comp", dados.Competencia).Com("td", Digitos(n.Tomador.Documento)).Com("tn", n.Tomador.Nome.Trim())
                     .ComTexto("te", n.Tomador.Email).Com("ct", NpgsqlDbType.Char, trib).Com("de", n.Descricao.Trim()).Com("v", n.Valor)
-                    .Com("al", dados.AliquotaIss).Com("ret", (short)n.RetencaoIss).Com("xd", assinada).Com("xn", resp.XmlNfse).Com("u", usuario))
+                    .Com("al", dados.AliquotaIss).Com("ret", (short)n.RetencaoIss)
+                    .Com("iuf", ibsCbs?.IbsUfPct ?? 0m).Com("imun", ibsCbs?.IbsMunPct ?? 0m).Com("ibs", ibsCbs?.IbsTotal ?? 0m)
+                    .Com("cpct", ibsCbs?.CbsPct ?? 0m).Com("cbs", ibsCbs?.Cbs ?? 0m).ComTexto("icst", ibsCbs?.Cst).ComTexto("icls", ibsCbs?.ClassTrib)
+                    .Com("xd", assinada).Com("xn", resp.XmlNfse).Com("u", usuario))
                     id = (long)(await ins.ExecuteScalarAsync(ct))!;
                 // a numeração só avança com a nota autorizada: DPS rejeitada pode ser reenviada com o mesmo número
                 await using (var seq = new NpgsqlCommand("""
@@ -170,7 +184,7 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
                     await seq.ExecuteNonQueryAsync(ct);
                 await tx.CommitAsync(ct);
                 return new NfseEmitida(id, cfg.Ambiente, cfg.Serie, cfg.ProximoNumero, chave, dados.Emissao, dados.Competencia, Digitos(n.Tomador.Documento),
-                                       n.Tomador.Nome.Trim(), n.Descricao.Trim(), n.Valor, dados.AliquotaIss, false, null, null);
+                                       n.Tomador.Nome.Trim(), n.Descricao.Trim(), n.Valor, dados.AliquotaIss, false, null, null, ibsCbs?.IbsTotal ?? 0m, ibsCbs?.Cbs ?? 0m);
             });
         }
         catch (ViolacaoRegraException ex)
@@ -244,7 +258,7 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
         if (await autorizador.NegarAsync<IReadOnlyList<NfseEmitida>>(usuario, empresa, Permissao.FiscalDocumentosConsultar, ct) is { } negado) return negado;
         await using var cmd = ds.CreateCommand("""
             SELECT id, ambiente, serie, numero_dps, chave, emissao, competencia, tomador_documento, tomador_nome, descricao, valor_servico, aliquota_iss,
-                   situacao = 'CANCELADA', cancelada_em, motivo_cancelamento
+                   situacao = 'CANCELADA', cancelada_em, motivo_cancelamento, ibs, cbs
               FROM fiscal.nfse_emitida WHERE empresa_id = @e ORDER BY emissao DESC, id DESC LIMIT @l
             """).Com("e", empresa).Com("l", limite);
         var lista = new List<NfseEmitida>();
@@ -252,7 +266,7 @@ public sealed class ServicoNfseNacional(NpgsqlDataSource ds, Autorizador autoriz
         while (await r.ReadAsync(ct))
             lista.Add(new NfseEmitida(r.GetInt64(0), r.GetInt16(1), r.GetInt32(2), r.GetInt64(3), r.GetString(4).Trim(), r.GetFieldValue<DateTimeOffset>(5), r.GetFieldValue<DateOnly>(6),
                                       r.GetString(7), r.GetString(8), r.GetString(9), r.GetDecimal(10), r.GetDecimal(11), r.GetBoolean(12),
-                                      r.IsDBNull(13) ? null : r.GetFieldValue<DateTimeOffset>(13), r.Texto(14)));
+                                      r.IsDBNull(13) ? null : r.GetFieldValue<DateTimeOffset>(13), r.Texto(14), r.GetDecimal(15), r.GetDecimal(16)));
         return Resultado<IReadOnlyList<NfseEmitida>>.Ok(lista);
     }
 

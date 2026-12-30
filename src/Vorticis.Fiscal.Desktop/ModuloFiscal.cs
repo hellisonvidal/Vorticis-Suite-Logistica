@@ -43,6 +43,9 @@ public sealed class ModuloFiscal : IModuloDesktop
         ItemMenu.Tela("Contas bancárias", Vorticis.Desktop.Comum.ViewModels.TelasComuns.ContasBancarias),
     ];
 
+    public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } =
+        [ItemMenu.Tela("Parâmetros de emissão (NF-e e NFS-e)", Vorticis.Desktop.Comum.ViewModels.TelasComuns.EmissaoFiscal)];
+
     public IReadOnlyList<ItemMenu> Menus { get; } =
     [
         ItemMenu.Submenu("_Lançamentos",
@@ -61,6 +64,8 @@ public sealed class ModuloFiscal : IModuloDesktop
         ItemMenu.Submenu("_Documentos fiscais",
             ItemMenu.Tela("Importação de XML (NF-e, NFC-e, NFS-e)", Telas.ImportacaoXml),
             ItemMenu.Tela("Consulta de documentos", Telas.Documentos),
+            ItemMenu.Tela("Emissão de NF-e (SEFAZ)", Telas.EmissaoNfe),
+            ItemMenu.Tela("Emissão de NFS-e (Emissor Nacional)", Telas.EmissaoNfse),
             ItemMenu.Tela("Contabilizar notas fiscais", Telas.ContabilizarNotas).SoCom(RecursoContabilizacaoLote),
             ItemMenu.Separador,
             ItemMenu.EmBreve("Conhecimentos de transporte (CT-e)")),
@@ -171,6 +176,12 @@ public sealed class ModuloFiscal : IModuloDesktop
         c.Instancia("EmissaoNfse", m => new EmissaoNfseViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(Telas.EmissaoNfse, "Faturamento › Emissão de NFS-e (Emissor Nacional)", m => m.Pode(Permissao.FiscalDocumentosConsultar), v => v.CarregarAsync());
+        c.Instancia("EmissaoNfe", m => new EmissaoNfeViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(Telas.EmissaoNfe, "Faturamento › Emissão de NF-e (SEFAZ)", m => m.Pode(Permissao.FiscalDocumentosConsultar), v => v.CarregarAsync());
+        c.Instancia("ParametrosEmissaoFiscal", m => new ParametrosEmissaoFiscalViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(Vorticis.Desktop.Comum.ViewModels.TelasComuns.EmissaoFiscal, "Configurações › Parâmetros de emissão (NF-e e NFS-e)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
         c.Instancia("FechamentoFiscal", m => new FechamentoFiscalViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(Telas.FechamentoFiscal, "Apuração › Fechamento do período fiscal", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());

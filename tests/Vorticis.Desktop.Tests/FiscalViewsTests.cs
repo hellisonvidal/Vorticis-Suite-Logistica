@@ -33,6 +33,8 @@ public class FiscalViewsTests(SessaoHeadless headless)
                 (new ImportacaoXmlViewModel(ctx), new ImportacaoXmlView()),
                 (new FechamentoFiscalViewModel(ctx), new FechamentoFiscalView()),
                 (new EmissaoNfseViewModel(ctx), new EmissaoNfseView()),
+                (new EmissaoNfeViewModel(ctx), new EmissaoNfeView()),
+                (new ParametrosEmissaoFiscalViewModel(ctx), new Vorticis.Desktop.Comum.Views.ParametrosView()),
                 (new AjustesIcmsViewModel(ctx), new AjustesIcmsView()),
                 (new ContasConsumoViewModel(ctx), new ContasConsumoView()),
                 (new InventarioViewModel(ctx), new InventarioView()),

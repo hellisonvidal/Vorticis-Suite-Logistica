@@ -34,12 +34,15 @@ public sealed class ModuloErp : IModuloDesktop
         ItemMenu.Tela("Contas bancárias", TelasComuns.ContasBancarias),
     ];
 
+    public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } =
+        [ItemMenu.Tela("Parâmetros de emissão (NF-e e NFS-e)", TelasComuns.EmissaoFiscal)];
+
     public IReadOnlyList<ItemMenu> Menus { get; } =
     [
         ItemMenu.Submenu("_Faturamento",
             ItemMenu.Tela("Pedidos de venda", ErpTelas.PedidosVenda),
             ItemMenu.Tela("Notas fiscais de saída", F.Telas.NotaSaida),
-            ItemMenu.EmBreve("Emissão de NF-e na SEFAZ")),
+            ItemMenu.Tela("Emissão de NF-e (SEFAZ)", F.Telas.EmissaoNfe)),
         ItemMenu.Submenu("C_ompras",
             ItemMenu.Tela("Pedidos de compra", ErpTelas.PedidosCompra),
             ItemMenu.Tela("Notas fiscais de entrada", F.Telas.NotaEntrada),
@@ -132,9 +135,15 @@ public sealed class ModuloErp : IModuloDesktop
             .Tela(F.Telas.ResumoVendas, "Relatórios › Relatório de vendas", m => m.Pode(Permissao.FiscalRelatorios));
         c.Instancia("ResumoCompras", m => new F.ResumoComprasViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes())
             .Tela(F.Telas.ResumoCompras, "Relatórios › Relatório de compras", m => m.Pode(Permissao.FiscalRelatorios));
+        c.Instancia("EmissaoNfe", m => new F.EmissaoNfeViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(F.Telas.EmissaoNfe, "Faturamento › Emissão de NF-e (SEFAZ)", m => m.Pode(Permissao.FiscalDocumentosConsultar), v => v.CarregarAsync());
         c.Instancia("ParametrosModulo", m => new F.ParametrosFiscalViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(TelasComuns.Parametros, "Cadastros › Parâmetros", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        c.Instancia("ParametrosEmissaoFiscal", m => new F.ParametrosEmissaoFiscalViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(TelasComuns.EmissaoFiscal, "Configurações › Parâmetros de emissão (NF-e e NFS-e)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 }
 

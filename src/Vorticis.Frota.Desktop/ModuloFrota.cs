@@ -35,6 +35,9 @@ public sealed class ModuloFrota : IModuloDesktop
         ItemMenu.Tela("Documentos e vencimentos", FrotaTelas.Documentos),
     ];
 
+    public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } =
+        [ItemMenu.Tela("Parâmetros de emissão (CT-e e MDF-e)", TelasComuns.EmissaoFiscal)];
+
     public IReadOnlyList<ItemMenu> Menus { get; } =
     [
         ItemMenu.Submenu("_Operação",
@@ -216,6 +219,9 @@ public sealed class ModuloFrota : IModuloDesktop
         Relatorio(c, "RelFaturasFrete", FrotaTelas.RelFaturas, TabelasTms.TituloFaturas);
         c.Instancia("ParametrosModulo", m => new ParametrosFrotaViewModel(m), aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(TelasComuns.Parametros, "Cadastros › Parâmetros", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        c.Instancia("ParametrosEmissaoTms", m => new ParametrosEmissaoTmsViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(TelasComuns.EmissaoFiscal, "Configurações › Parâmetros de emissão (CT-e e MDF-e)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 
     private static void Tms<T>(CatalogoTelas c, string instancia, string chave, string titulo, Func<MainViewModelBase, T> criar, Func<T, Task> carregar) where T : FrotaBase =>

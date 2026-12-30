@@ -11,7 +11,7 @@ O caminho completo é este:
 5. **Entregas e ocorrências**: o acompanhamento até a entrega, com quem recebeu.
 6. **Fatura de frete**: junta os CT-e do mesmo cliente e gera a conta a receber.
 
-**Transmissão direta à SEFAZ:** configure o ambiente (**Homologação** para testes ou **Produção**), o **RNTRC** da transportadora e, se desejar, a contingência automática **SVC-RS / SVC-SP** e os dados do seguro em *Cadastros › Parâmetros* (aba Frota, grupo **SEFAZ (CT-e e MDF-e)**) e defina o certificado padrão (A1 ou A3) em *Configurações › Certificados digitais*. Se preferir emitir fora do Vorticis, o registro manual de **chave de acesso** e protocolo continua funcionando.
+**Transmissão direta à SEFAZ:** configure o ambiente (**Homologação** para testes ou **Produção**), o **RNTRC** da transportadora e, se desejar, a contingência automática **SVC-RS / SVC-SP** e os dados do seguro em *Configurações › Parâmetros de emissão* ([Parâmetros de emissão](08-configuracoes.md#parametros-de-emissao-nf-e-nfs-e-e-ct-e)) e defina o certificado padrão (A1 ou A3) em *Configurações › Certificados digitais*. Se preferir emitir fora do Vorticis, o registro manual de **chave de acesso** e protocolo continua funcionando.
 
 **Quem pode usar:** quem tem a função **TMS** no perfil de acesso (*Configurações › Usuários*, aba *Perfis de acesso*, grupo Frota) inclui, altera e emite. Quem tem as outras funções da Frota só consulta. Os perfis que já lançavam a operação da frota receberam a função TMS automaticamente.
 

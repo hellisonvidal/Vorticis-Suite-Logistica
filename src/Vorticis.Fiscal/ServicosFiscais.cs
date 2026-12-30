@@ -50,6 +50,7 @@ public sealed class ServicosFiscais
         Guias = new ServicoGuias(new RepositorioGuias(ds), repoSimples, repoLucro, repoRetencoes, Retencoes, autorizador);
         ImportacaoChave = new Sefaz.ServicoImportacaoChave(ds, Documentos, autorizador);
         Nfse = new Nfse.ServicoNfseNacional(ds, autorizador, Documentos);
+        Nfe = new Nfe.ServicoNfeSefaz(ds, autorizador, Documentos);
         Efd = new ServicoEfd(new RepositorioEfd(ds), autorizador, app.AssinadorSped);
         Fechamento = new Fechamento.ServicoFechamentoFiscal(ds, autorizador);
         OutrosLancamentosEfd = new ServicoOutrosLancamentosEfd(ds, autorizador);
@@ -73,6 +74,7 @@ public sealed class ServicosFiscais
     public ServicoOutrosLancamentosEfd OutrosLancamentosEfd { get; }
     public ServicoEfd Efd { get; }
     public Nfse.ServicoNfseNacional Nfse { get; }
+    public Nfe.ServicoNfeSefaz Nfe { get; }
     public Sefaz.ServicoImportacaoChave ImportacaoChave { get; }
 }
 

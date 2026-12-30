@@ -20,6 +20,7 @@
     <DataTemplate DataType="fvm:ImportacaoXmlViewModel"><fv:ImportacaoXmlView /></DataTemplate>
     <DataTemplate DataType="fvm:NotaEntradaViewModel"><fv:DigitacaoDocumentoView /></DataTemplate>
     <DataTemplate DataType="fvm:NotaSaidaViewModel"><fv:DigitacaoDocumentoView /></DataTemplate>
+    <DataTemplate DataType="fvm:EmissaoNfeViewModel"><fv:EmissaoNfeView /></DataTemplate>
     <DataTemplate DataType="fvm:ProdutosViewModel"><fv:ProdutosView /></DataTemplate>
     <DataTemplate DataType="fvm:DuplicatasViewModel"><fv:DuplicatasView /></DataTemplate>
     <DataTemplate DataType="fvm:ConciliacaoDuplicatasViewModel"><fv:ConciliacaoDuplicatasView /></DataTemplate>

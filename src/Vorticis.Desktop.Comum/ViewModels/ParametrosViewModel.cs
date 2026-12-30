@@ -79,7 +79,7 @@ public abstract partial class ParametrosViewModel : ModuloViewModel, IAlteracoes
     /// <summary>Permissão exigida para gravar (conferida de novo no serviço).</summary>
     protected abstract Permissao PermissaoGravar { get; }
 
-    public bool PodeGravar => Contexto.Pode(PermissaoGravar);
+    public virtual bool PodeGravar => Contexto.Pode(PermissaoGravar);
 
     [ObservableProperty] private bool _alterado;
 

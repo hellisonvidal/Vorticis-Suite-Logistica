@@ -59,11 +59,17 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                      todos[0].Menus.Single(m => Sem(m) == "Manutenção").Filhos!.Select(i => i.Titulo));
         Assert.Equal(["Monitor de multas de trânsito"], todos[0].Menus.Single(m => Sem(m) == "Monitores").Filhos!.Select(f => f.Titulo));
         Assert.NotNull(todos[0].ImportacaoDaTela(FT.Multas));                // as multas também vêm de planilha
-        // o módulo Faturamento tem todo o faturamento (o antigo menu Faturamento do Transporte)
+        // o módulo Faturamento tem todo o faturamento (CT-e, MDF-e, faturas, pedidos, NF-e e NFS-e, sem itens em breve)
         Assert.Equal(["Conhecimentos de transporte (CT-e)", "Manifestos de carga (MDF-e)", "-", "Faturas de frete", "-",
-                      "Pedidos de venda", "Notas fiscais de saída", "NFS-e – Notas fiscais de serviço", "Emissão de NFS-e (Emissor Nacional)", "-",
-                      "Transmissão de CT-e e MDF-e à SEFAZ (em breve)", "Emissão de NF-e na SEFAZ (em breve)"],
+                      "Pedidos de venda", "Notas fiscais de saída", "Emissão de NF-e (SEFAZ)",
+                      "NFS-e – Notas fiscais de serviço", "Emissão de NFS-e (Emissor Nacional)"],
                      todos[2].Menus.Single(m => Sem(m) == "Faturamento").Filhos!.Select(i => i.Titulo));
+        // todos os módulos da Suite trazem os parâmetros centralizados de NF-e, NFS-e e CT-e no menu Configurações
+        Assert.All(todos, vm =>
+        {
+            Assert.Contains(vm.Menus.Single(m => m.Titulo == "Con_figurações").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
+            Assert.IsType<ParametrosEmissaoLogisticaViewModel>(vm.ViewModelDaTela(TelasComuns.EmissaoFiscal));
+        });
         // Compras: compras, estoque e o financeiro das compras (contas a pagar)
         Assert.Equal(["Pedidos de compra", "Notas fiscais de entrada", "Importação de XML", "Notas de compra da manutenção", "-", "_Estoque"],
                      todos[3].Menus.Single(m => Sem(m) == "Compras").Filhos!.Select(i => i.Titulo));
@@ -91,7 +97,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
            FT.RelHistoricoManutencao, FT.Multas);
         Em(1, FT.Cotacoes, FT.Coletas, FT.Entregas, FT.TabelasFrete, FT.Rotas, FT.Ciot, FT.Roteirizador);
         Em(2, FT.Ctes, FT.Manifestos, FT.Faturas, Erp.Desktop.ViewModels.ErpTelas.PedidosVenda, Fiscal.Desktop.ViewModels.Telas.NotaSaida,
-           Fiscal.Desktop.ViewModels.Telas.Nfse, Fiscal.Desktop.ViewModels.Telas.EmissaoNfse);
+           Fiscal.Desktop.ViewModels.Telas.EmissaoNfe, Fiscal.Desktop.ViewModels.Telas.Nfse, Fiscal.Desktop.ViewModels.Telas.EmissaoNfse);
         Em(3, Erp.Desktop.ViewModels.ErpTelas.PedidosCompra, Fiscal.Desktop.ViewModels.Telas.NotaEntrada, Erp.Desktop.ViewModels.ErpTelas.Estoque,
            Fiscal.Desktop.ViewModels.Telas.ContasPagar, Fiscal.Desktop.ViewModels.Telas.Produtos, Fiscal.Desktop.ViewModels.Telas.RegrasFiscais, FT.Notas);
         Em(4, Fiscal.Desktop.ViewModels.Telas.ContasReceber, Fiscal.Desktop.ViewModels.Telas.ConciliacaoDuplicatas,
@@ -107,7 +113,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                                                                                                     or Fiscal.Desktop.ViewModels.Telas.RegrasFiscais))
                                                           .Select(x => (Modulo: vm.Modulo.NomeCurto, Chave: x.Chave!)).Distinct()).ToList();
         Assert.Empty(doModulo.GroupBy(x => x.Chave).Where(g => g.Count() > 1).Select(g => $"{g.Key}: {string.Join(", ", g.Select(x => x.Modulo))}"));
-        // a NFS-e tem tanto a lista de notas lançadas/importadas quanto a emissão no Emissor Nacional; a NF-e na SEFAZ continua "em breve"
+        // a NFS-e e a NF-e têm tanto a digitação/consulta quanto a emissão direta
         var nfse = new Fiscal.Desktop.ViewModels.NfseViewModel(todos[2]);
         Assert.Equal((Vorticis.Fiscal.Documentos.ModeloDocumento.NFSe, false, "NFS-e – Notas fiscais de serviço"), (nfse.ModeloFixo, nfse.EscolheModelo, nfse.Titulo));
         // importação de planilha dentro de cada cadastro (botão na janela do cadastro); não há mais o submenu em Cadastros
@@ -252,5 +258,55 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.Contains("instalador/VorticisLogistica.iss", ci);
         Assert.Contains("-Programa VorticisLogistica.exe", ci);
         Assert.Contains("VorticisSuiteLogistica-portatil", ci);
+    }
+
+    [Fact]
+    public async Task Parametros_de_emissao_em_Configuracoes_gravam_nfe_nfse_e_cte()
+    {
+        Vorticis.Infra.Tests.BancoDeTeste.ExigirBanco();
+        var ct = TestContext.Current.CancellationToken;
+        var adm = await db.AdminAsync();
+        await db.App.Perfis.ConcluirConfiguracaoInicialAsync(new SessaoUsuario(adm, "admin_teste", "Admin", true, false), ct);
+        var empresa = await db.CriarEmpresaAsync("55443322000105");
+        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE, modulo_fiscal = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
+
+        var ok = await ForaDaSessao(headless.Sessao.Dispatch(async () =>
+        {
+            var vm = new MainViewModel(new ModuloFaturamento());
+            await vm.InicializarAsync(db.ConnectionString);
+            var login = Assert.IsType<LoginViewModel>(vm.Conteudo);
+            (login.Usuario, login.Senha) = ("admin_teste", "Senha1234");
+            await login.EntrarCommand.ExecuteAsync(null);
+            for (var i = 0; i < 200 && !vm.Logado; i++) { await Task.Delay(20, ct); Dispatcher.UIThread.RunJobs(); }
+            Assert.True(vm.Logado);
+            vm.EmpresaSelecionada = vm.EmpresasPermitidas.Single(e => e.Id == empresa);
+
+            vm.AbrirCommand.Execute(TelasComuns.EmissaoFiscal);
+            for (var i = 0; i < 20; i++) { await Task.Delay(10, ct); Dispatcher.UIThread.RunJobs(); }
+            var tela = Assert.IsType<ParametrosEmissaoLogisticaViewModel>(vm.ViewModelDaTela(TelasComuns.EmissaoFiscal));
+            await tela.CarregarAsync();
+
+            Assert.Equal(["NF-e (SEFAZ – modelo 55)", "NFS-e (Emissor Nacional)", "CT-e e MDF-e (SEFAZ)"], tela.Grupos.Select(g => g.Titulo));
+            var campos = tela.Grupos.SelectMany(g => g.Campos).ToDictionary(c => c.Chave);
+            campos["nfe_serie"].Texto = "3";
+            campos["nfe_proximo"].Texto = "25";
+            campos["nfse_serie"].Texto = "4";
+            campos["nfse_ctrib"].Texto = "160101";
+            campos["cte_rntrc"].Texto = "87654321";
+
+            await tela.SalvarCommand.ExecuteAsync(null);
+            Assert.Empty(tela.Erros);
+            await vm.DisposeAsync();
+            return true;
+        }, ct));
+        Assert.True(ok);
+
+        var fiscal = Vorticis.Fiscal.ServicosFiscais.De(db.App);
+        var frota = Vorticis.Frota.ServicosFrota.De(db.App);
+        var cfgNfe = (await fiscal.Nfe.ConfiguracaoAsync(empresa, adm, ct)).Valor;
+        var cfgNfse = (await fiscal.Nfse.ConfiguracaoAsync(empresa, adm, ct)).Valor;
+        Assert.Equal((3, 25L), (cfgNfe.Serie, cfgNfe.ProximoNumero));
+        Assert.Equal((4, "160101"), (cfgNfse.Serie, cfgNfse.CodigoTribNacional));
+        Assert.Equal("87654321", (await frota.ConfiguracaoSefazAsync(empresa, ct)).Rntrc);
     }
 }

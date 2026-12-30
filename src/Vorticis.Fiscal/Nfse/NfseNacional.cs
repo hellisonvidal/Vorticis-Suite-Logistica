@@ -27,7 +27,8 @@ public sealed record TomadorDps(string Documento, string Nome, string? CodigoMun
 public sealed record DadosDps(
     int Ambiente, string CodigoMunicipioEmissor, int Serie, long Numero, DateTimeOffset Emissao, DateOnly Competencia,
     PrestadorDps Prestador, TomadorDps Tomador, string CodigoMunicipioPrestacao, string CodigoTributacaoNacional, string Descricao,
-    decimal ValorServico, int TributacaoIssqn = 1, int RetencaoIssqn = 1, decimal AliquotaIss = 0, string VersaoAplicativo = "Vorticis 0.5");
+    decimal ValorServico, int TributacaoIssqn = 1, int RetencaoIssqn = 1, decimal AliquotaIss = 0, string VersaoAplicativo = "Vorticis 0.5",
+    TributosIbsCbsFiscal? IbsCbs = null);
 
 /// <summary>Resultado da autorização (POST /nfse). Em rejeição, <see cref="Sucesso"/> é falso e <see cref="Erros"/> traz código e descrição.</summary>
 public sealed record RespostaNfse(bool Sucesso, string? ChaveAcesso, string? XmlNfse, string? IdDps, IReadOnlyList<string> Erros, string Json);
@@ -124,6 +125,7 @@ public static class GeradorNfseNacional
 
         var trib = new XElement(ns + "trib", tribMun);
         if (simples) trib.Add(new XElement(ns + "totTrib", new XElement(ns + "indTotTrib", 0)));
+        if (d.IbsCbs is { } ibs) trib.Add(CalculadoraIbsCbsFiscal.ElementoXml(ns, ibs));
 
         var infDps = new XElement(ns + "infDPS", new XAttribute("Id", id),
             new XElement(ns + "tpAmb", d.Ambiente),

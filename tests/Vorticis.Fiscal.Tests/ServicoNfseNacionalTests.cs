@@ -111,11 +111,18 @@ public class ServicoNfseNacionalTests(BancoDeTeste db) : IClassFixture<BancoDeTe
         Assert.Null(r.Valor.Aviso);
         Assert.Equal(1, r.Valor.Nota.NumeroDps);
         Assert.Equal(50, r.Valor.Nota.Chave.Length);
-        Assert.True(GeradorNfseNacional.VerificarAssinatura(Assert.Single(sefin.DpsEnviadas)));
+        Assert.Equal((1.50m, 13.50m), (r.Valor.Nota.Ibs, r.Valor.Nota.Cbs));
+        var dpsEnviada = Assert.Single(sefin.DpsEnviadas);
+        Assert.True(GeradorNfseNacional.VerificarAssinatura(dpsEnviada));
+        Assert.Contains("<IBSCBS>", dpsEnviada);
+        Assert.Contains("<vIBS>1.50</vIBS>", dpsEnviada);
+        Assert.Contains("<vCBS>13.50</vCBS>", dpsEnviada);
         Assert.Equal(2L, (await fiscal.Nfse.ConfiguracaoAsync(empresa, admin, ct)).Valor.ProximoNumero);
 
         var notas = (await fiscal.Nfse.ListarAsync(empresa, admin, ct: ct)).Valor;
-        Assert.Equal(r.Valor.Nota.Chave, Assert.Single(notas).Chave);
+        var listada = Assert.Single(notas);
+        Assert.Equal(r.Valor.Nota.Chave, listada.Chave);
+        Assert.Equal((1.50m, 13.50m), (listada.Ibs, listada.Cbs));
 
         var escriturada = (await fiscal.Documentos.ConsultarAsync(empresa, new Vorticis.Fiscal.Documentos.FiltroDocumentos(), admin, ct)).Valor
             .Single(d => d.Chave == r.Valor.Nota.Chave);

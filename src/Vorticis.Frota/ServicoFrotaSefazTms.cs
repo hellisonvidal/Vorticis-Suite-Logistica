@@ -134,7 +134,7 @@ public sealed partial class ServicoFrota
 
         var cfg = await ConfiguracaoSefazAsync(empresa, ct);
         if (string.IsNullOrWhiteSpace(cfg.Rntrc))
-            return Resultado<ResultadoTransmissaoCte>.Falha("Informe o RNTRC da transportadora em Cadastros › Parâmetros (Frota › SEFAZ) antes de transmitir.");
+            return Resultado<ResultadoTransmissaoCte>.Falha("Informe o RNTRC da transportadora em Configurações › Parâmetros de emissão antes de transmitir.");
 
         var (emitente, crt) = await CarregarEmitenteFiscalAsync(empresa, ct);
         if (emitente is null) return Resultado<ResultadoTransmissaoCte>.Falha("Empresa emitente não encontrada.");

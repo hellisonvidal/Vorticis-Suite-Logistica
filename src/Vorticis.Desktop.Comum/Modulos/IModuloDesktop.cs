@@ -43,6 +43,9 @@ public interface IModuloDesktop
     /// </summary>
     IReadOnlyList<ItemMenu> ItensCadastros { get; }
 
+    /// <summary>Itens extras do módulo no menu Configurações (ex.: parâmetros de emissão de NF-e, NFS-e e CT-e).</summary>
+    IReadOnlyList<ItemMenu> ItensConfiguracoes => [];
+
     /// <summary>Mostra Clientes e Fornecedores no menu Cadastros (a Folha não usa esses cadastros).</summary>
     bool UsaClientesFornecedores => true;
 

@@ -53,9 +53,22 @@ Apaga **todas** as empresas, cadastros, usuários e perfis personalizados. Gera 
 Clique em **Ler certificados instalados no Windows**, selecione e **Registrar A3**. Só o registro é guardado; a chave fica no token. Certificados A1 instalados no Windows (com chave exportável) podem ser importados para o Vorticis.
 
 ### Certificado padrão
-Selecione o certificado e marque **Padrão do contador**, **do responsável** ou **do procurador** para que os assistentes (ECD, ECF, EFD, PDF assinado, eSocial) o escolham automaticamente. **Retirar padrão** desfaz; **Excluir do repositório** remove.
+Selecione o certificado e marque **Padrão do contador**, **do responsável** ou **do procurador** para que os assistentes (ECD, ECF, EFD, PDF assinado, eSocial e transmissões à SEFAZ e ao Emissor Nacional) o escolham automaticamente. **Retirar padrão** desfaz; **Excluir do repositório** remove.
 
 A lista avisa os certificados **vencidos ou que vencem em até 30 dias**.
+
+## Parâmetros de emissão (NF-e, NFS-e e CT-e)
+
+**Para que serve:** centralizar, num lugar só do menu *Configurações*, os parâmetros de transmissão eletrônica de documentos fiscais da empresa ou transportadora ativa.
+**Onde fica:** *Configurações › Parâmetros de emissão (NF-e, NFS-e e CT-e)* (disponível em qualquer módulo do Vorticis Suite Logística, e também pelo botão **Parâmetros de emissão** no alto das telas de emissão).
+
+Todos os documentos começam no ambiente de **Homologação** (testes sem validade fiscal). Só passe para **Produção** depois de validar o certificado e os dados com o contador; o sistema pede confirmação antes de gravar a mudança para produção.
+
+- **NF-e (SEFAZ – modelo 55):** ambiente (*Homologação* ou *Produção*), série padrão (1 a 999), próximo número (avança sozinho apenas quando a nota é autorizada), regime tributário **CRT** (1 Simples Nacional, 2 excesso de sublimite, 3 Regime Normal, 4 MEI), natureza da operação padrão, contingência automática **SVC-AN / SVC-RS** quando a SEFAZ da UF estiver fora do ar e inclusão do grupo **IBS/CBS** conforme os parâmetros legais vigentes.
+- **NFS-e (Emissor Nacional):** ambiente (*Homologação – produção restrita* ou *Produção*), série e próximo número da DPS, código IBGE de 7 dígitos do município emissor, inscrição municipal, opção pelo Simples Nacional (não optante, MEI ou ME/EPP), código de tributação nacional padrão de 6 dígitos (LC 116), alíquota padrão do ISS (0 a 5%) e inclusão do grupo **IBS/CBS** na DPS.
+- **CT-e e MDF-e (SEFAZ):** ambiente (*Homologação* ou *Produção*), **RNTRC** da transportadora (8 ou 9 dígitos), contingência automática **SVC-RS / SVC-SP** e dados do seguro da carga do MDF-e (nome e CNPJ da seguradora, apólice e averbação padrão).
+
+**Quem pode alterar:** os parâmetros de NF-e e NFS-e exigem a função *Importar XML e digitar notas fiscais*; os de CT-e e MDF-e exigem *Cadastros da frota* ou *TMS*. Quem só tem permissão de consulta visualiza os valores sem poder alterá-los.
 
 ## Solução de problemas
 

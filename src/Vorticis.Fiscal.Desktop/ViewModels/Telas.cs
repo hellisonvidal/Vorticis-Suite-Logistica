@@ -30,6 +30,7 @@ public static class Telas
     public const string NotaSaida = "notasaida";
     public const string Nfse = "nfse";
     public const string EmissaoNfse = "emissaonfse";
+    public const string EmissaoNfe = "emissaonfe";
     public const string BensDaNota = "bensdanota";
     public const string Produtos = "produtos";
     public const string RegrasFiscais = "regrasfiscais";

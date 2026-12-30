@@ -57,17 +57,26 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
     public abstract string Icone { get; }
     string? IModuloDesktop.Icone => Icone;
 
+    public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } =
+        [ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal)];
+
     /// <summary>Abas de Cadastros › Parâmetros: os parâmetros das áreas do módulo (a aba Menus vem por último).</summary>
     protected abstract IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros { get; }
 
     /// <summary>
     /// Cadastros › Parâmetros é uma janela com uma aba para cada área do módulo (cada uma é a tela de parâmetros da área, com os mesmos campos e a
     /// mesma gravação) e a aba Menus, onde o usuário esconde os itens de menu deste módulo que não usa.
+    /// Em Configurações › Parâmetros de emissão ficam centralizados os parâmetros de NF-e, NFS-e e CT-e/MDF-e.
     /// </summary>
-    protected override void RegistrarTelasPrimeiro(CatalogoTelas catalogo) =>
+    protected override void RegistrarTelasPrimeiro(CatalogoTelas catalogo)
+    {
         catalogo.Instancia("ParametrosLogistica", m => new ParametrosAbasViewModel(m, [.. AbasParametros.Select(a => (a.Titulo, Chave(a.Parte, TelasComuns.Parametros)))]),
                 atualizarPermissoes: v => v.AtualizarPermissoes(), aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(TelasComuns.Parametros, "Cadastros › Parâmetros", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        catalogo.Instancia("ParametrosEmissaoLogistica", m => new ParametrosEmissaoLogisticaViewModel(m),
+                atualizarPermissoes: v => v.AtualizarPermissoes(), aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(TelasComuns.EmissaoFiscal, "Configurações › Parâmetros de emissão (NF-e, NFS-e e CT-e)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+    }
 
     /// <summary>Áreas dos gráficos deste módulo (Relatórios › Gráficos e Relatórios › BI); vazio = sem gráficos; null = todas (Gestão).</summary>
     protected virtual IReadOnlyList<string>? AreasGraficos => [];
@@ -97,11 +106,13 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
             ItemMenu.Tela("Manifestos de carga (MDF-e)", T.Manifestos),
             ItemMenu.Separador,
             ItemMenu.Tela("Faturas de frete", T.Faturas)), ItemMenu.Separador,
-        .. De(Gerencial, ItemMenu.Tela("Pedidos de venda", E.ViewModels.ErpTelas.PedidosVenda), ItemMenu.Tela("Notas fiscais de saída", Ft.NotaSaida)),
-        .. De(Fiscal, ItemMenu.Tela("NFS-e – Notas fiscais de serviço", Ft.Nfse), ItemMenu.Tela("Emissão de NFS-e (Emissor Nacional)", Ft.EmissaoNfse)),
-        ItemMenu.Separador,
-        ItemMenu.EmBreve("Transmissão de CT-e e MDF-e à SEFAZ"),
-        ItemMenu.EmBreve("Emissão de NF-e na SEFAZ"),
+        .. De(Gerencial,
+            ItemMenu.Tela("Pedidos de venda", E.ViewModels.ErpTelas.PedidosVenda),
+            ItemMenu.Tela("Notas fiscais de saída", Ft.NotaSaida),
+            ItemMenu.Tela("Emissão de NF-e (SEFAZ)", Ft.EmissaoNfe)),
+        .. De(Fiscal,
+            ItemMenu.Tela("NFS-e – Notas fiscais de serviço", Ft.Nfse),
+            ItemMenu.Tela("Emissão de NFS-e (Emissor Nacional)", Ft.EmissaoNfse)),
     ];
 
     /// <summary>Relatórios do faturamento: conhecimentos, faturas de frete, vendas e recebimentos.</summary>

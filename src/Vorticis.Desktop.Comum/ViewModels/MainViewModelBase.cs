@@ -81,6 +81,8 @@ public static class TelasComuns
     /// <summary>Integrações › Exportar › Contabilização em lote (pendências dos módulos quando a empresa contabiliza em lote).</summary>
     public const string ContabilizacaoLote = "contabilizacaolote";
     public const string Certificados = "certificados";
+    /// <summary>Configurações › Parâmetros de emissão (NF-e, NFS-e e CT-e/MDF-e).</summary>
+    public const string EmissaoFiscal = "emissaofiscal";
     public const string Licenca = "licenca";
     public const string Sobre = "sobre";
     /// <summary>Ajuda › Manual do usuário (abre no índice ou no último tópico).</summary>
@@ -284,12 +286,18 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
             yield return sistema[0];
             yield return ItemMenu.Submenu("_Banco de dados", sistema[1], sistema[2], sistema[3]);
             yield return ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados);
+            foreach (var extra in Modulo.ItensConfiguracoes) yield return extra;
         }
-        else if (SistemaCentralizadoNoEscritorio) yield return ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados);
+        else if (SistemaCentralizadoNoEscritorio)
+        {
+            yield return ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados);
+            foreach (var extra in Modulo.ItensConfiguracoes) yield return extra;
+        }
         else
         {
             yield return sistema[3];
             yield return ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados);
+            foreach (var extra in Modulo.ItensConfiguracoes) yield return extra;
             foreach (var i in sistema[..3]) yield return i;
         }
         if (Modulo.RotasApi.Count > 0) yield return ItemMenu.Tela("Integração por API", TelasComuns.Api);

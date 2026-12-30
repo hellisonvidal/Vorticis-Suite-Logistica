@@ -73,18 +73,33 @@ A tela abre como **consulta**: escolha o **Período** e clique em **Consultar**.
 
 É a mesma consulta das notas de saída, só com as **NFS-e**: a lista com período, busca e o resumo dos valores (com o **ISS**), e **Novo lançamento** já abre a nota com o modelo NFS-e. As NFS-e emitidas no Emissor Nacional ou no site da prefeitura entram por **Importar XML** ou são lançadas à mão. Para **emitir** a NFS-e pelo Vorticis, veja o próximo tópico.
 
+### Emissão de NF-e (SEFAZ)
+
+**Onde fica:** módulo **Faturamento**, *Faturamento › Emissão de NF-e (SEFAZ)* (e em *Faturamento* do Gerencial ou *Documentos fiscais* do Fiscal).
+
+**Antes de começar**
+- Cadastre o certificado digital da empresa (e-CNPJ A1 ou A3) em [Certificados digitais](08-configuracoes.md#certificados-digitais).
+- Abra *Configurações › Parâmetros de emissão* (ou clique em **Parâmetros de emissão** no alto da tela) e confira o ambiente (**Homologação** por padrão), a série, o próximo número, o **CRT** (Simples Nacional, MEI ou Regime Normal), a natureza da operação padrão, a contingência automática **SVC-AN / SVC-RS** e o grupo **IBS/CBS** ([Parâmetros de emissão](08-configuracoes.md#parametros-de-emissao-nf-e-nfs-e-e-ct-e)).
+
+**Emitir uma NF-e**
+1. Em **Nova NF-e**, preencha os dados do destinatário (CPF/CNPJ, nome, UF, código IBGE e nome do município; inscrição estadual e e-mail se houver), a natureza da operação e a forma de pagamento.
+2. Informe cada produto ou item (código, descrição, **NCM** de 8 dígitos, **CFOP** de 4 dígitos, unidade, quantidade, valor unitário e, no Regime Normal, as alíquotas de ICMS, PIS e COFINS) e clique em **Incluir item**.
+3. Clique em **Emitir NF-e na SEFAZ** e confirme o certificado. Se a SEFAZ da UF estiver fora do ar e a contingência automática estiver ligada, o envio passa para a **SVC-AN** ou **SVC-RS** automaticamente.
+4. Autorizada (`cStat 100`), a nota aparece em **Notas emitidas**, o próximo número da série avança e o XML (`nfeProc`) já é **escriturado** no Fiscal (livros, duplicatas, apurações e contabilização). Se for rejeitada, o motivo da SEFAZ é mostrado e o número não é consumido.
+
+**Cancelar e exportar XML:** para cancelar, selecione a nota, abra **Cancelar a nota selecionada (evento 110111)**, escreva a justificativa (mínimo de 15 caracteres) e clique em **Cancelar NF-e** (cancela na SEFAZ e no Fiscal). **Salvar XML (nfeProc)** grava o arquivo autorizado em disco.
+
 ### Emissão de NFS-e (Emissor Nacional)
 
 **Onde fica:** módulo **Faturamento**, *Faturamento › Emissão de NFS-e (Emissor Nacional)*. Serve para empresas cujo município usa o padrão nacional de NFS-e.
 
 **Antes de começar**
-- Tenha o **certificado digital** (A1) da empresa cadastrado; o sistema o pede na hora de emitir.
-- Abra **Configuração do prestador** e preencha: ambiente, série, próximo número, município emissor (código IBGE), inscrição municipal, se a empresa é do Simples Nacional, o **código de tributação nacional** do serviço (6 dígitos, vem da lista de serviços; confirme com o contador) e a alíquota do ISS. Clique em **Gravar configuração**.
-- O ambiente começa em **Homologação (produção restrita)**: as notas são só de teste e não têm validade fiscal. Só mude para **Produção** quando o contador confirmar que está tudo certo; o sistema pede confirmação.
+- Tenha o **certificado digital** da empresa cadastrado em [Certificados digitais](08-configuracoes.md#certificados-digitais).
+- Configure o ambiente (**Homologação – produção restrita** por padrão), a série, o próximo número, o município emissor (IBGE de 7 dígitos), a inscrição municipal, a opção pelo Simples Nacional, o **código de tributação nacional** padrão (6 dígitos, LC 116), a alíquota do ISS e a inclusão do grupo **IBS/CBS** em [Parâmetros de emissão](08-configuracoes.md#parametros-de-emissao-nf-e-nfs-e-e-ct-e) (botão **Parâmetros de emissão** no alto da tela).
 
 **Emitir uma nota**
-1. Em **Nova NFS-e**, informe CPF/CNPJ e nome do tomador, a descrição do serviço, o valor, a competência e se o ISS é retido.
-2. Clique em **Emitir NFS-e** e escolha o certificado.
+1. Em **Nova NFS-e**, informe CPF/CNPJ e nome do tomador, a descrição do serviço, o código `cTribNac` (já vem preenchido pelo padrão configurado), o valor, a competência e se o ISS é retido.
+2. Clique em **Emitir NFS-e** e escolha o certificado. Quando a opção de **IBS/CBS** está ativa nos parâmetros, o grupo `IBSCBS` é calculado pelas alíquotas vigentes da Reforma Tributária e incluído na DPS.
 3. Se o Emissor Nacional autorizar, a nota aparece em **Notas emitidas**, o número da série avança e a nota já é **escriturada** no Fiscal (livros, apurações e contabilização), como se tivesse sido importada.
 4. Se for rejeitada, a mensagem da Sefin é mostrada, nada é gravado e o número não é consumido. Corrija e emita de novo.
 5. Se aparecer um aviso de que a nota foi autorizada mas não foi escriturada, ela já existe na Sefin: importe o XML em *Importação de XML*.

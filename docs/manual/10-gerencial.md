@@ -21,7 +21,7 @@ Escolha o **Mês de referência**. O painel mostra: vendas e compras do mês (no
    - Compra: **Receber mercadorias** grava a nota de entrada do fornecedor, gera as contas a pagar e dá entrada no estoque pelo custo do pedido.
 5. Depois de faturado ou recebido, o pedido não muda mais. Para corrigir a nota, use *Notas fiscais de saída/entrada*.
 
-**Importante:** o Gerencial ainda não transmite a NF-e para a SEFAZ (*Emissão de NF-e na SEFAZ — em breve*). Emita a nota no seu emissor e use o mesmo número aqui. Para notas de compra com XML, prefira *Compras › Importação de XML*.
+**Emissão direta na SEFAZ:** para transmitir a NF-e (modelo 55) diretamente à SEFAZ, use *Faturamento › Emissão de NF-e (SEFAZ)* (veja [Emissão de NF-e](05-fiscal.md#emissao-de-nf-e-sefaz) e [Parâmetros de emissão](08-configuracoes.md#parametros-de-emissao-nf-e-nfs-e-e-ct-e)). Para notas de compra com XML, prefira *Compras › Importação de XML*.
 
 ## Estoque
 
