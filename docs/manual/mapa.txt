@@ -224,3 +224,4 @@ centraloperacional=13-logistica.md#central-operacional
 parametroscontabilidade=13-logistica.md#parametros
 manutencaonotaslote=13-logistica.md#manutencao-em-lote-de-notas-fiscais
 relatorioscustomizados=13-logistica.md#relatorios-customizados-por-modulo
+layoutsimportacao=13-logistica.md#layouts-de-importacao-de-planilhas

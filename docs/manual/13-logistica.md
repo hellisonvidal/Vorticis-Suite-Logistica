@@ -189,6 +189,15 @@ O módulo **Configurações** centraliza as configurações de todos os módulos
 2. Informe o **Nome do relatório**, marque as **colunas** desejadas e clique em **Salvar modelo** para reutilizar sempre que precisar.
 3. Informe o período e clique em **Gerar relatório**; depois exporte para **PDF**, **Excel (.xlsx)** ou **CSV**.
 
+## Layouts de importação de planilhas
+
+**Onde fica:** menu **Integrações** › *Layouts de importação de planilhas* em todos os módulos operacionais (**Frotas**, **Transporte**, **Faturamento**, **Compras**, **Financeiro**, **Gestão** e **Contabilidade**).
+
+1. Selecione o **Destino** (cada módulo traz as variáveis sugeridas pelo sistema para suas entidades).
+2. Marque as variáveis que farão parte da planilha, renomeie os cabeçalhos se desejar, ajuste a ordem (**▲ Subir** / **▼ Descer**) ou adicione colunas extras, e clique em **Salvar layout**.
+3. Clique em **Exportar modelo Excel (.xlsx)** ou **Exportar modelo CSV (.csv)** para gerar a planilha pronta para preenchimento.
+4. Após alimentar a planilha com os dados, clique em **Escolher planilha (.xlsx / .csv)...**, confira a prévia e clique em **Importar dados**.
+
 ## Quem pode usar cada área
 
 As permissões são as dos perfis de acesso (módulo **Configurações** › *Sistema › Usuários* e *Perfis de acesso*): cada tela continua exigindo a função da sua área (ex.: Frota › Manutenção, Financeiro › Contas a pagar, Contábil › Lançamentos). Assim, o motorista-chefe pode trabalhar só no módulo Frotas, o comprador só em Compras e o financeiro só no módulo Financeiro, no mesmo programa; os módulos sem nenhuma função liberada mostram as telas bloqueadas.
