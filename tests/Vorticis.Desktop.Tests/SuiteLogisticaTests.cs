@@ -50,9 +50,9 @@ public class SuiteLogisticaTests(BancoDeTeste db, SessaoHeadless headless) : ICl
     public async Task Sete_modulos_na_ordem_do_trabalho_com_icone_e_cor() => Assert.True(await ForaDaSessao(headless.Sessao.Dispatch(() =>
     {
         var suite = NovaSuite(LayoutSuite.Lateral);
-        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade"], suite.Modulos.Select(m => m.Nome));
+        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Administração"], suite.Modulos.Select(m => m.Nome));
         Assert.All(suite.Modulos, m => Assert.NotNull(m.Icone));
-        Assert.Equal(7, suite.Modulos.Select(m => m.Vm.Modulo.CorDestaque).Distinct().Count());
+        Assert.Equal(8, suite.Modulos.Select(m => m.Vm.Modulo.CorDestaque).Distinct().Count());
         Assert.Equal("Frotas", suite.Principal.Modulo.NomeCurto);   // o login é feito no módulo Frotas e vale para todos
         Assert.Equal(5, suite.OpcoesLayout.Count);
         Assert.Single(suite.OpcoesLayout, o => o.Selecionado);
@@ -63,7 +63,7 @@ public class SuiteLogisticaTests(BancoDeTeste db, SessaoHeadless headless) : ICl
     public async Task Icones_sao_caminhos_validos() => Assert.True(await ForaDaSessao(headless.Sessao.Dispatch(() =>
     {
         foreach (var d in new[] { IconesModulos.Frota, IconesModulos.Transporte, IconesModulos.Manutencao, IconesModulos.Faturamento, IconesModulos.Financeiro,
-                                  IconesModulos.Gerencial, IconesModulos.Compras, IconesModulos.Contabilidade, IconesModulos.Marca, IconesModulos.Layout, IconesModulos.Fixar,
+                                  IconesModulos.Gerencial, IconesModulos.Compras, IconesModulos.Contabilidade, IconesModulos.Administracao, IconesModulos.Marca, IconesModulos.Layout, IconesModulos.Fixar,
                                   IconesModulos.Inicio, IconesModulos.Busca })
         {
             var g = Avalonia.Media.Geometry.Parse(d);

@@ -54,6 +54,11 @@ public static class IconesModulos
         "M6.6,14.2 H9 V16.4 H6.6 Z M10.8,14.2 H13.2 V16.4 H10.8 Z M15,14.2 H17.4 V16.4 H15 Z " +
         "M6.6,17.8 H9 V20 H6.6 Z M10.8,17.8 H13.2 V20 H10.8 Z M15,17.8 H17.4 V20 H15 Z";
 
+    /// <summary>Engrenagem: configurações, governança e amarração entre módulos.</summary>
+    public const string Administracao =
+        "F0 M10.2,2 H13.8 L14.4,4.8 L16.2,5.6 L18.6,4 L21,6.4 L19.4,8.8 L20.2,10.6 L22.5,11.2 V14.8 L20.2,15.4 L19.4,17.2 L21,19.6 L18.6,22 L16.2,20.4 L14.4,21.2 L13.8,23.5 H10.2 L9.6,21.2 L7.8,20.4 L5.4,22 L3,19.6 L4.6,17.2 L3.8,15.4 L1.5,14.8 V11.2 L3.8,10.6 L4.6,8.8 L3,6.4 L5.4,4 L7.8,5.6 L9.6,4.8 Z " +
+        "M12,9 A4,4 0 1 0 12,17 A4,4 0 1 0 12,9 Z";
+
     /// <summary>Marca da Suite: o "V" do Vorticis.</summary>
     public const string Marca = "F1 M2.5,4 H7.2 L12,15.3 L16.8,4 H21.5 L14.2,20 H9.8 Z";
 

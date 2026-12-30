@@ -27,7 +27,7 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
 
     /// <summary>Os sete módulos, na ordem do trabalho da transportadora (é a ordem da navegação e de Ctrl+1, Ctrl+2...).</summary>
     public static IReadOnlyList<ModuloLogistica> Todos() =>
-        [new ModuloFrotaLogistica(), new ModuloTransporte(), new ModuloFaturamento(), new ModuloCompras(), new ModuloFinanceiro(), new ModuloGestao(), new ModuloContabilidade()];
+        [new ModuloFrotaLogistica(), new ModuloTransporte(), new ModuloFaturamento(), new ModuloCompras(), new ModuloFinanceiro(), new ModuloGestao(), new ModuloContabilidade(), new ModuloAdministracao()];
 
     public const string NomeSuite = "Vorticis Suite Logística";
 
@@ -465,5 +465,59 @@ public sealed class ModuloContabilidade() : ModuloLogistica(Contabil)
             : m)];
 }
 
-/// <summary>Uma janela do Vorticis Suite Logística por módulo (a Suite reúne as sete).</summary>
+/// <summary>
+/// Administração: configurações globais, emissão eletrônica, integrações e amarração contábil/fiscal entre os módulos.
+/// Os cadastros operacionais (clientes, fornecedores, veículos, motoristas, produtos, etc.) continuam dentro de cada módulo.
+/// </summary>
+public sealed class ModuloAdministracao() : ModuloLogistica(Frota, Gerencial, Fiscal, Contabil)
+{
+    protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros =>
+        [("Frota e transporte", Frota), ("Faturamento e fiscal", Fiscal), ("Gerencial e financeiro", Gerencial), ("Contábil", Contabil)];
+
+    public override string NomeCurto => "Administração";
+    public override string Subtitulo => "Configurações, emissão eletrônica, integrações e amarração entre módulos";
+    public override string CorDestaque => "#475569";
+    public override string CorBarra => "#1E293B";
+    public override string Icone => IconesModulos.Administracao;
+
+    public override IReadOnlyList<ItemMenu> ItensCadastros => [];
+
+    public override IReadOnlyList<ItemMenu> Menus =>
+    [
+        ItemMenu.Submenu("_Amarração",
+        [
+            ItemMenu.Tela("Parâmetros dos módulos", TelasComuns.Parametros),
+            ItemMenu.Separador,
+            .. De(Fiscal,
+                ItemMenu.Tela("Regras fiscais (CFOP)", Ft.RegrasFiscais),
+                ItemMenu.Tela("Regras de contabilização", Ft.RegrasContabilizacao),
+                ItemMenu.Tela("Contabilizar notas fiscais", Ft.ContabilizarNotas).SoCom(F.ModuloFiscal.RecursoContabilizacaoLote),
+                ItemMenu.Tela("Contas dos tributos (provisões)", Ft.ContasTributos)),
+            ItemMenu.Separador,
+            .. De(Contabil, ItemMenu.Tela("Plano de contas", C.ViewModels.Telas.PlanoContas)),
+            ItemMenu.Tela("Contabilização em lote", TelasComuns.ContabilizacaoLote).SoCom(MainViewModelBase.RecursoContabilizacaoLote),
+        ]),
+        ItemMenu.Submenu("_Emissão e integrações",
+        [
+            ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal),
+            ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados),
+            ItemMenu.Separador,
+            ItemMenu.Tela("Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", CentralOperacionalViewModel.ChaveTela),
+            ItemMenu.Tela("Integração por API", TelasComuns.Api),
+        ]),
+        ItemMenu.Submenu("_Governança",
+        [
+            ItemMenu.Tela("Usuários", TelasComuns.Usuarios),
+            ItemMenu.Tela("Perfis de acesso", TelasComuns.Perfis),
+            ItemMenu.Separador,
+            ItemMenu.Tela("Backup", TelasComuns.Backup),
+            ItemMenu.Tela("Configurações gerais", TelasComuns.ConfiguracoesGerais),
+        ]),
+        Relatorios(De(Contabil,
+            ItemMenu.Tela("Consulta de lançamentos", C.ViewModels.Telas.ConsultaLancamentos),
+            ItemMenu.Tela("Saldos de contas", C.ViewModels.Telas.ConsultaSaldos))),
+    ];
+}
+
+/// <summary>Uma janela do Vorticis Suite Logística por módulo (a Suite reúne os oito).</summary>
 public sealed class MainViewModel(ModuloLogistica modulo) : MainViewModelBase(modulo);

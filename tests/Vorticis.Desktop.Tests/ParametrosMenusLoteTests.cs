@@ -45,6 +45,7 @@ public class ParametrosMenusLoteTests(SessaoHeadless headless, Vorticis.Infra.Te
             ["Faturamento"] = ["Faturamento", "CT-e e faturas de frete", "Contabilidade", "Menus"],
             ["Compras"] = ["Compras e estoque", "Contabilidade", "Menus"], ["Financeiro"] = ["Financeiro", "Contabilidade", "Menus"],
             ["Gestão"] = ["Gestão", "Menus"], ["Contabilidade"] = ["Contábil", "Menus"],
+            ["Administração"] = ["Frota e transporte", "Faturamento e fiscal", "Gerencial e financeiro", "Contábil", "Menus"],
         };
         foreach (var m in ModuloLogistica.Todos())
         {

@@ -31,7 +31,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
     public void Sete_modulos_com_as_funcoes_reorganizadas()
     {
         var todos = ModuloLogistica.Todos().Select(m => new MainViewModel(m)).ToList();
-        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade"], todos.Select(m => m.Modulo.NomeCurto));
+        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Administração"], todos.Select(m => m.Modulo.NomeCurto));
         foreach (var vm in todos)
         {
             // menus do casco em volta dos do módulo; toda função habilitada abre uma tela conhecida; Folha fora
@@ -54,6 +54,8 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
         Assert.Equal(["Painel", "Monitores", "Relatórios"], Menus(todos[5]));
         Assert.Contains("Lançamentos", Menus(todos[6]));
+        Assert.Equal(["Amarração", "Emissão e integrações", "Governança", "Relatórios"], Menus(todos[7]));
+        Assert.Empty(todos[7].Modulo.ItensCadastros);   // cadastros ficam dentro dos módulos operacionais
         // a Manutenção virou menu do Frotas, com as ordens, a autorização e os cadastros de planos e de peças
         Assert.Equal(["Ordens de serviço", "Autorização de serviços", "-", "Planos de manutenção", "Peças e serviços"],
                      todos[0].Menus.Single(m => Sem(m) == "Manutenção").Filhos!.Select(i => i.Titulo));
@@ -118,7 +120,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.DoesNotContain(Erp.Desktop.ViewModels.ErpTelas.Estoque, Chaves(todos[5]));
         Assert.DoesNotContain(Erp.Desktop.ViewModels.ErpTelas.PedidosCompra, Chaves(todos[5]));
         static IEnumerable<ItemMenu> Trabalho(MainViewModel vm) => Folhas([.. vm.Modulo.ItensCadastros, .. vm.Modulo.Menus.Where(m => Sem(m) is not ("Contabilidade" or "Relatórios"))]);
-        var doModulo = todos.Where(vm => vm.Modulo.NomeCurto is not ("Gestão" or "Contabilidade"))
+        var doModulo = todos.Where(vm => vm.Modulo.NomeCurto is not ("Gestão" or "Contabilidade" or "Administração"))
                             .SelectMany(vm => Trabalho(vm).Where(x => x.Chave is { } c && c is not (TelasComuns.FormasPagamento or Fiscal.Desktop.ViewModels.Telas.Produtos
                                                                                                     or Fiscal.Desktop.ViewModels.Telas.RegrasFiscais))
                                                           .Select(x => (Modulo: vm.Modulo.NomeCurto, Chave: x.Chave!)).Distinct()).ToList();

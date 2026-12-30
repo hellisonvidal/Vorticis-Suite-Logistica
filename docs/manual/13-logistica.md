@@ -152,6 +152,15 @@ Os relatórios são os mesmos dos outros módulos (mesmos filtros, PDF e Excel) 
 - **Bancário (CNAB / Pix / OFX):** configuração da conta bancária e chave Pix da empresa, geração de remessa **CNAB 240** e **CNAB 400** das duplicatas a receber em aberto, geração de **Pix Copia e Cola (BR Code EMV)** e importação de extrato **OFX ou CSV** com conciliação automática.
 - **Alertas, SMTP e Backup:** configuração do servidor **SMTP** (para envio de DANFE/XML por e-mail), política de **backup automático** com retenção e **sincronização DistDFe**, além da **Central de Alertas de Vencimento** (certificados digitais, CNH de motoristas e documentos de veículos/ANTT/seguros).
 
+## Módulo Administração (configurações e amarração entre módulos)
+
+O módulo **Administração** centraliza as configurações globais e a amarração contábil/fiscal entre os módulos, mantendo os **cadastros operacionais** (clientes, fornecedores, transportadoras, veículos, motoristas, produtos, tabelas de frete e rotas) dentro de cada módulo operacional:
+
+- **Amarração:** *Parâmetros dos módulos* (abas de Frota/Transporte, Faturamento/Fiscal, Gerencial/Financeiro e Contábil), *Regras fiscais (CFOP)*, *Regras de contabilização*, *Contabilizar notas fiscais*, *Contas dos tributos*, *Plano de contas* e *Contabilização em lote*.
+- **Emissão e integrações:** *Parâmetros de emissão (NF-e, NFS-e e CT-e)*, *Certificados digitais*, *Central operacional* e *Integração por API*.
+- **Governança:** *Usuários*, *Perfis de acesso*, *Backup* e *Configurações gerais*.
+- **Relatórios:** *Consulta de lançamentos* e *Saldos de contas* para conferência das amarrações.
+
 ## Quem pode usar cada área
 
 As permissões são as dos perfis de acesso (*Configurações › Usuários*, aba *Perfis de acesso*): cada tela continua exigindo a função da sua área (ex.: Frota › Manutenção, Financeiro › Contas a pagar, Contábil › Lançamentos). Assim, o motorista-chefe pode trabalhar só no módulo Frotas, o comprador só em Compras e o financeiro só no módulo Financeiro, no mesmo programa; os módulos sem nenhuma função liberada mostram as telas bloqueadas.

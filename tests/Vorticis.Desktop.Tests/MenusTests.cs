@@ -64,7 +64,7 @@ public class MenusTests
         Assert.True(File.Exists(Path.Combine(pasta.FullName, "instalador", "icone", "VorticisLogistica.ico")));
         Assert.Contains("\"VorticisLogistica\": (", gerador);
         var logistica = Vorticis.Logistica.Desktop.ModuloLogistica.Todos();
-        Assert.Equal(7, logistica.Select(m => m.CorDestaque).Distinct().Count());
+        Assert.Equal(8, logistica.Select(m => m.CorDestaque).Distinct().Count());
     }
 
     [Fact]
