@@ -204,7 +204,7 @@ O valor lançado é o do pagamento (o adiantamento ou, sem adiantamento, o total
 
 **Para que serve:** agendar e acompanhar as coletas de mercadoria nos clientes.
 
-**Onde fica:** *Operação › Coletas › Ordens de coleta* (no Vorticis Suite Logística: módulo **Transporte**, *Operação › Ordens de coleta*).
+**Onde fica:** *Operação › Coletas › Ordens de coleta* (no Vorticis Suite Logística: módulo **Transporte**, *Coletas › Ordens de coleta*).
 
 1. **Nova ordem**: informe a **data e hora** agendadas, o **remetente** e o **destinatário** (clientes ou fornecedores já cadastrados), o **endereço de coleta**, a **mercadoria**, os **volumes**, o **peso** e o **valor**. Escolha o veículo, o motorista e a rota, se já souber. O número é sequencial.
 2. **Gravar**. A coleta fica **Agendada**.
@@ -213,6 +213,16 @@ O valor lançado é o do pagamento (o adiantamento ou, sem adiantamento, o total
 5. Na lista, filtre por **período** e por **situação**.
 
 As coletas também alimentam o TMS: no conhecimento de transporte, escolha a ordem de coleta para trazer remetente, destinatário, carga, veículo e motorista (veja [Conhecimentos de transporte](14-tms.md#conhecimentos-de-transporte-ct-e)).
+
+## Agenda de coletas
+
+**Para que serve:** acompanhar visualmente as coletas agendadas por **dia** ou por **semana**, filtrar por situação, motorista ou veículo e dar andamento rápido direto pela agenda.
+
+**Onde fica:** no Vorticis Suite Logística: módulo **Transporte**, *Coletas › Agenda de coletas* (no módulo Frota avulso: *Operação › Coletas › Agenda de coletas*).
+
+- Use o **calendário** à esquerda e os botões **Dia**, **Semana**, **Hoje**, **◀** e **▶** para navegar entre períodos.
+- O painel **Resumo do período** mostra o total de coletas (agendadas, em coleta, coletadas e canceladas) e o peso total em kg.
+- Selecione uma coleta na grade cronológica para **Iniciar coleta**, **Concluir coleta**, **Cancelar**, **Reagendar** (alterando data e hora) ou **Imprimir PDF**. Use **Nova / editar ordem de coleta** para abrir o cadastro completo.
 
 ## Pedágio
 

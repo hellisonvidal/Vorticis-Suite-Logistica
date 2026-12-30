@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Vorticis.Desktop.Comum.Views" xmlns:vm="using:Vorticis.Frota.Desktop.ViewModels"
+             x:Class="Vorticis.Frota.Desktop.Views.AgendaColetasView" x:DataType="vm:AgendaColetasViewModel">
+  <Grid ColumnDefinitions="310,12,*" RowDefinitions="Auto,Auto,*,Auto" Margin="10">
+    <!-- Cabeçalho e navegação -->
+    <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,8">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+        <TextBlock Classes="titulo" Text="Agenda de coletas" VerticalAlignment="Center" />
+        <Button Content="◀" Command="{Binding AnteriorCommand}" ToolTip.Tip="Período anterior" />
+        <Button Content="Hoje" Command="{Binding HojeCommand}" />
+        <Button Content="▶" Command="{Binding ProximoCommand}" ToolTip.Tip="Próximo período" />
+        <Button Content="Dia" Command="{Binding VerDiaCommand}" />
+        <Button Content="Semana" Command="{Binding VerSemanaCommand}" />
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button Content="Nova / editar ordem de coleta" Classes="accent" Command="{Binding AbrirOrdensCommand}" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Filtros e resumo -->
+    <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,8">
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
+        <TextBlock Text="Situação" VerticalAlignment="Center" FontSize="12" />
+        <ComboBox ItemsSource="{x:Static vm:AgendaColetasViewModel.FiltroSituacoes}" SelectedItem="{Binding FiltroSituacao}" Width="140" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
+        <TextBlock Text="Motorista" VerticalAlignment="Center" FontSize="12" />
+        <ComboBox ItemsSource="{Binding FiltroMotoristas}" SelectedItem="{Binding FiltroMotorista}" Width="190" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
+        <TextBlock Text="Veículo" VerticalAlignment="Center" FontSize="12" />
+        <ComboBox ItemsSource="{Binding FiltroVeiculos}" SelectedItem="{Binding FiltroVeiculo}" Width="160" />
+      </StackPanel>
+      <TextBlock Text="{Binding PeriodoTexto}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,4" />
+    </WrapPanel>
+
+    <!-- Coluna esquerda: Calendário + cartões de resumo + ações rápidas -->
+    <ScrollViewer Grid.Row="2" Grid.Column="0">
+      <StackPanel Spacing="10">
+        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="6">
+          <Calendar SelectedDate="{Binding DataSelecionada}" HorizontalAlignment="Center" />
+        </Border>
+
+        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Resumo do período" FontWeight="SemiBold" FontSize="13" />
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="3">
+              <TextBlock Text="Total de coletas:" FontSize="12" />
+              <TextBlock Grid.Column="1" Text="{Binding TotalColetas}" FontWeight="Bold" FontSize="12" />
+              <TextBlock Grid.Row="1" Text="Agendadas:" FontSize="12" Foreground="#0369A1" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TotalAgendadas}" FontWeight="SemiBold" FontSize="12" Foreground="#0369A1" />
+              <TextBlock Grid.Row="2" Text="Em coleta:" FontSize="12" Foreground="#B45309" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TotalEmColeta}" FontWeight="SemiBold" FontSize="12" Foreground="#B45309" />
+              <TextBlock Grid.Row="3" Text="Coletadas:" FontSize="12" Foreground="#15803D" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TotalColetadas}" FontWeight="SemiBold" FontSize="12" Foreground="#15803D" />
+              <TextBlock Grid.Row="4" Text="Canceladas:" FontSize="12" Foreground="#64748B" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding TotalCanceladas}" FontWeight="SemiBold" FontSize="12" Foreground="#64748B" />
+              <TextBlock Grid.Row="5" Text="Peso total:" FontSize="12" />
+              <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding PesoTotalTexto}" FontWeight="SemiBold" FontSize="12" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10" IsEnabled="{Binding PodeEditar}">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Ações na coleta selecionada" FontWeight="SemiBold" FontSize="13" />
+            <WrapPanel Orientation="Horizontal">
+              <Button Content="Iniciar coleta" Command="{Binding IniciarColetaCommand}" Margin="0,0,6,6" />
+              <Button Content="Concluir coleta" Classes="accent" Command="{Binding ConcluirColetaCommand}" Margin="0,0,6,6" />
+              <Button Content="Cancelar" Command="{Binding CancelarColetaCommand}" Margin="0,0,6,6" />
+              <Button Content="Imprimir PDF" Command="{Binding ImprimirOrdemCommand}" Margin="0,0,6,6" />
+            </WrapPanel>
+            <TextBlock Text="Reagendar coleta selecionada" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <CalendarDatePicker SelectedDate="{Binding NovaData}" Width="140" />
+              <TextBox Text="{Binding NovaHora}" Width="70" Watermark="08:00" />
+            </StackPanel>
+            <Button Content="Salvar novo horário" Command="{Binding ReagendarCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Coluna direita: Grade cronológica da agenda -->
+    <DataGrid Grid.Row="2" Grid.Column="2" ItemsSource="{Binding Itens}" SelectedItem="{Binding Selecionada}"
+              IsReadOnly="True" AutoGenerateColumns="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Data/Hora" Binding="{ReflectionBinding DataHora}" Width="105" />
+        <DataGridTextColumn Header="Nº" Binding="{ReflectionBinding Numero}" Width="55" />
+        <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="95" />
+        <DataGridTextColumn Header="Remetente" Binding="{ReflectionBinding Remetente}" Width="150" />
+        <DataGridTextColumn Header="Destinatário" Binding="{ReflectionBinding Destinatario}" Width="150" />
+        <DataGridTextColumn Header="Endereço de coleta" Binding="{ReflectionBinding Endereco}" Width="*" />
+        <DataGridTextColumn Header="Carga" Binding="{ReflectionBinding VolumesPeso}" Width="125" />
+        <DataGridTextColumn Header="Motorista" Binding="{ReflectionBinding Motorista}" Width="125" />
+        <DataGridTextColumn Header="Placa" Binding="{ReflectionBinding Placa}" Width="85" />
+        <DataGridTextColumn Header="Rota" Binding="{ReflectionBinding Rota}" Width="120" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <c:MensagensView Grid.Row="3" Grid.ColumnSpan="3" Margin="0,6,0,0" />
+  </Grid>
+</UserControl>

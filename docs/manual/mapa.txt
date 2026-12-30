@@ -157,6 +157,7 @@ frota.frotas=12-frota.md#frotas
 frota.rotas=12-frota.md#rotas
 frota.diarias=12-frota.md#diarias
 frota.coletas=12-frota.md#ordens-de-coleta
+frota.coletas.agenda=12-frota.md#agenda-de-coletas
 frota.rel.frotas=12-frota.md#relatorios-da-frota
 frota.rel.diarias=12-frota.md#relatorios-da-frota
 frota.rel.diariasfrota=12-frota.md#relatorios-da-frota

@@ -51,7 +51,12 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         }
         static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(1).SkipLast(1).Select(Sem)];
         Assert.Equal(["Operação", "Manutenção", "Monitores", "Relatórios"], Menus(todos[0]));
-        Assert.Equal(["Operação", "Relatórios"], Menus(todos[1]));
+        Assert.Equal(["Operação", "Coletas", "Relatórios"], Menus(todos[1]));
+        Assert.Equal(["Agenda de coletas", "Ordens de coleta"], todos[1].Menus.Single(m => Sem(m) == "Coletas").Filhos!.Select(i => i.Titulo));
+        Assert.Equal((new DateOnly(2026, 12, 28), new DateOnly(2027, 1, 3)),
+                     Vorticis.Frota.Desktop.ViewModels.AgendaColetasViewModel.CalcularIntervalo(new DateOnly(2026, 12, 30), semana: true));
+        Assert.Equal((new DateOnly(2026, 12, 30), new DateOnly(2026, 12, 30)),
+                     Vorticis.Frota.Desktop.ViewModels.AgendaColetasViewModel.CalcularIntervalo(new DateOnly(2026, 12, 30), semana: false));
         Assert.Equal(["Faturamento", "Relatórios"], Menus(todos[2]));
         Assert.Equal(["Compras", "Financeiro", "Relatórios"], Menus(todos[3]));
         Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
@@ -113,7 +118,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         void Em(int modulo, params string[] chaves) => Assert.All(chaves, c => Assert.Contains(c, Chaves(todos[modulo])));
         Em(0, FT.Abastecimentos, FT.Viagens, FT.Diarias, FT.Pedagio, FT.Veiculos, FT.Motoristas, FT.Painel, FT.Planos, FT.Itens, FT.Ordens, FT.Autorizacao,
            FT.RelHistoricoManutencao, FT.Multas);
-        Em(1, FT.Cotacoes, FT.Coletas, FT.Entregas, FT.TabelasFrete, FT.Rotas, FT.Ciot, FT.Roteirizador);
+        Em(1, FT.Cotacoes, FT.AgendaColetas, FT.Coletas, FT.Entregas, FT.TabelasFrete, FT.Rotas, FT.Ciot, FT.Roteirizador);
         Em(2, FT.Ctes, FT.Manifestos, FT.Faturas, Erp.Desktop.ViewModels.ErpTelas.PedidosVenda, Fiscal.Desktop.ViewModels.Telas.NotaSaida,
            Fiscal.Desktop.ViewModels.Telas.EmissaoNfe, Fiscal.Desktop.ViewModels.Telas.Nfse, Fiscal.Desktop.ViewModels.Telas.EmissaoNfse);
         Em(3, Erp.Desktop.ViewModels.ErpTelas.PedidosCompra, Fiscal.Desktop.ViewModels.Telas.NotaEntrada, Erp.Desktop.ViewModels.ErpTelas.Estoque,

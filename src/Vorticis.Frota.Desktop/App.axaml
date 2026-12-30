@@ -30,6 +30,7 @@
     <DataTemplate DataType="vm:PedagioViewModel"><v:PedagioView /></DataTemplate>
     <DataTemplate DataType="vm:LayoutsPedagioViewModel"><v:LayoutsPedagioView /></DataTemplate>
     <DataTemplate DataType="vm:ColetasViewModel"><v:ColetasView /></DataTemplate>
+    <DataTemplate DataType="vm:AgendaColetasViewModel"><v:AgendaColetasView /></DataTemplate>
     <DataTemplate DataType="vm:TabelasFreteViewModel"><v:TabelasFreteView /></DataTemplate>
     <DataTemplate DataType="vm:CotacoesViewModel"><v:CotacoesView /></DataTemplate>
     <DataTemplate DataType="vm:CtesViewModel"><v:CtesView /></DataTemplate>

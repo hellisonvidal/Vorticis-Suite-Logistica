@@ -45,7 +45,9 @@ public sealed class ModuloFrota : IModuloDesktop
             ItemMenu.Tela("Viagens", FrotaTelas.Viagens),
             ItemMenu.Tela("Diárias", FrotaTelas.Diarias),
             ItemMenu.Separador,
-            ItemMenu.Submenu("_Coletas", ItemMenu.Tela("Ordens de coleta", FrotaTelas.Coletas)),
+            ItemMenu.Submenu("_Coletas",
+                ItemMenu.Tela("Agenda de coletas", FrotaTelas.AgendaColetas),
+                ItemMenu.Tela("Ordens de coleta", FrotaTelas.Coletas)),
             ItemMenu.Tela("Entregas e ocorrências", FrotaTelas.Entregas),
             ItemMenu.Tela("Roteirizador", FrotaTelas.Roteirizador),
             ItemMenu.Tela("CIOT – operações de transporte", FrotaTelas.Ciot),
@@ -175,7 +177,10 @@ public sealed class ModuloFrota : IModuloDesktop
             .Tela(FrotaTelas.Diarias, "Operação › Diárias", m => Pode(m, Permissao.FrotaOperacao, Permissao.FrotaRelatorios), v => v.CarregarAsync());
         c.Instancia("Coletas", m => new ColetasViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
-            .Tela(FrotaTelas.Coletas, "Operação › Coletas › Ordens de coleta", m => Pode(m, Permissao.FrotaOperacao, Permissao.FrotaRelatorios), v => v.CarregarAsync());
+            .Tela(FrotaTelas.Coletas, "Coletas › Ordens de coleta", m => Pode(m, Permissao.FrotaOperacao, Permissao.FrotaRelatorios), v => v.CarregarAsync());
+        c.Instancia("AgendaColetas", m => new AgendaColetasViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
+                    aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(FrotaTelas.AgendaColetas, "Coletas › Agenda de coletas", m => Pode(m, Permissao.FrotaOperacao, Permissao.FrotaRelatorios), v => v.CarregarAsync());
         Relatorio(c, "RelCustosFrotaGrupo", FrotaTelas.RelCustosFrota, Vorticis.Frota.TabelasFrota.TituloCustosFrota);
         Relatorio(c, "RelDiariasColab", FrotaTelas.RelDiariasColaborador, Vorticis.Frota.TabelasFrota.TituloDiariasColaborador);
         Relatorio(c, "RelDiariasFrota", FrotaTelas.RelDiariasFrota, Vorticis.Frota.TabelasFrota.TituloDiariasFrota);

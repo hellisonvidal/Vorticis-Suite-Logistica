@@ -40,6 +40,7 @@ public static class FrotaTelas
     public const string Rotas = "frota.rotas";
     public const string Diarias = "frota.diarias";
     public const string Coletas = "frota.coletas";
+    public const string AgendaColetas = "frota.coletas.agenda";
     public const string RelCustosFrota = "frota.rel.frotas";
     public const string RelDiariasColaborador = "frota.rel.diarias";
     public const string RelDiariasFrota = "frota.rel.diariasfrota";
