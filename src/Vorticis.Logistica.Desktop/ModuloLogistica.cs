@@ -102,6 +102,9 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         catalogo.Instancia("LayoutsImportacaoLogistica", m => new LayoutsImportacaoViewModel(m, moduloAtual),
                 aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(LayoutsImportacaoViewModel.ChaveTela, "Integrações › Layouts de importação de planilhas", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        catalogo.Instancia("AmarracaoContabilLogistica", m => new AmarracaoContabilViewModel(m),
+                aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(AmarracaoContabilViewModel.ChaveTela, "Configurações › Contabilidade › Central de amarração contábil", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 
     /// <summary>Áreas dos gráficos deste módulo (Relatórios › Gráficos e Relatórios › BI); vazio = sem gráficos; null = todas (Gestão).</summary>
@@ -564,6 +567,8 @@ public sealed class ModuloConfiguracoes() : ModuloLogistica(Frota, Gerencial, Fi
         ]),
         ItemMenu.Submenu("Con_tabilidade",
         [
+            ItemMenu.Tela("Central de amarração contábil", AmarracaoContabilViewModel.ChaveTela),
+            ItemMenu.Separador,
             ItemMenu.Tela("Parâmetros contábeis", Chave(Contabil, TelasComuns.Parametros)),
             .. De(Contabil, ItemMenu.Tela("Plano de contas", C.ViewModels.Telas.PlanoContas)),
             ItemMenu.Tela("Contabilização em lote", TelasComuns.ContabilizacaoLote).SoCom(MainViewModelBase.RecursoContabilizacaoLote),

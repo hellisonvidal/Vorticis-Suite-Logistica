@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Vorticis.Desktop.Comum.Views"
+             xmlns:l="using:Vorticis.Logistica.Desktop"
+             xmlns:ct="using:Vorticis.Application.Contabil"
+             x:Class="Vorticis.Logistica.Desktop.AmarracaoContabilView"
+             x:DataType="l:AmarracaoContabilViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="10" RowSpacing="8">
+    <!-- Título -->
+    <StackPanel Grid.Row="0" Spacing="2">
+      <TextBlock Classes="titulo" Text="Central de amarração contábil por módulo" />
+      <TextBlock FontSize="12" Foreground="#475569" TextWrapping="Wrap"
+                 Text="Defina em um só lugar como cada evento operacional (Compras, Faturamento, Transporte, Financeiro, Frotas e Imobilizado) reflete na Contabilidade. Hierarquia: 1) Exceção no documento → 2) Regra específica (com filtro/CFOP) → 3) Regra padrão do evento (+ conta do cadastro) → 4) Pendência de amarração." />
+    </StackPanel>
+
+    <!-- Barra de filtro e ações da grade -->
+    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+      <TextBlock Text="Filtrar por módulo:" VerticalAlignment="Center" Margin="0,0,6,4" FontSize="12" />
+      <ComboBox ItemsSource="{x:Static l:AmarracaoContabilViewModel.FiltrosModulo}" SelectedItem="{Binding FiltroModulo}" Width="150" Margin="0,0,10,4" />
+      <Button Content="Nova regra" Command="{Binding NovaRegraCommand}" Margin="0,0,6,4" />
+      <Button Content="Excluir selecionada" Command="{Binding ExcluirCommand}" Margin="0,0,0,4" />
+    </WrapPanel>
+
+    <!-- Grade de amarrações configuradas -->
+    <DataGrid Grid.Row="2" ItemsSource="{Binding Regras}" SelectedItem="{Binding RegraSelecionada}"
+              IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" MinHeight="140">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Módulo" Binding="{Binding Modulo}" Width="105" />
+        <DataGridTextColumn Header="Evento contábil" Binding="{Binding Evento}" Width="*" MinWidth="210" />
+        <DataGridTextColumn Header="Filtro" Binding="{Binding Filtro}" Width="100" />
+        <DataGridTextColumn Header="Conta Débito" Binding="{Binding ContaDebito}" Width="120" />
+        <DataGridTextColumn Header="Conta Crédito" Binding="{Binding ContaCredito}" Width="120" />
+        <DataGridTextColumn Header="Modo" Binding="{Binding Modo}" Width="80" />
+        <DataGridTextColumn Header="CC Veíc." Binding="{Binding CcVeiculo}" Width="75" />
+        <DataGridTextColumn Header="Prior." Binding="{Binding Prioridade}" Width="60" />
+        <DataGridTextColumn Header="Ativa" Binding="{Binding Ativa}" Width="60" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <!-- Formulário de cadastro/edição + Simulador -->
+    <Grid Grid.Row="3" ColumnDefinitions="1.5*,12,*">
+      <!-- Formulário -->
+      <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Configurar amarração (Evento → Débito / Crédito)" FontWeight="SemiBold" FontSize="13" />
+          <WrapPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Módulo" FontSize="11" Foreground="#475569" />
+              <ComboBox ItemsSource="{x:Static l:AmarracaoContabilViewModel.ModulosDisponiveis}"
+                        SelectedItem="{Binding ModuloSelecionado}" Width="135" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Evento operacional" FontSize="11" Foreground="#475569" />
+              <ComboBox ItemsSource="{Binding EventosDoModulo}" SelectedItem="{Binding EventoSelecionado}" Width="260">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="ct:EventoContabilDefinicao">
+                    <TextBlock Text="{Binding Nome}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="Filtro opcional (CFOP / tipo)" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding Filtro}" Width="150" Watermark="vazio = padrão" />
+            </StackPanel>
+          </WrapPanel>
+
+          <TextBlock Text="{Binding DicaEvento}" FontSize="11" Foreground="#1F3A5F" TextWrapping="Wrap" />
+
+          <WrapPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Conta Débito (analítica)" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding ContaDebito}" Width="140" Watermark="ex.: 1.1.04.001" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Conta Crédito (analítica)" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding ContaCredito}" Width="140" Watermark="ex.: 2.1.01.001" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Modo de integração" FontSize="11" Foreground="#475569" />
+              <ComboBox ItemsSource="{x:Static l:AmarracaoContabilViewModel.ModosIntegracao}"
+                        SelectedIndex="{Binding IndiceModoIntegracao}" Width="165" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="Prioridade" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding PrioridadeTexto}" Width="75" />
+            </StackPanel>
+          </WrapPanel>
+
+          <StackPanel>
+            <TextBlock Text="Histórico padrão (marcadores: {DOCUMENTO}, {PARTICIPANTE}, {VEICULO}, {DATA})" FontSize="11" Foreground="#475569" />
+            <TextBox Text="{Binding HistoricoPadrao}" />
+          </StackPanel>
+
+          <WrapPanel Orientation="Horizontal">
+            <CheckBox Content="Usar Centro de Custo do Veículo/Frota automaticamente" IsChecked="{Binding UsarCentroCustoVeiculo}"
+                      VerticalAlignment="Center" Margin="0,0,12,4" />
+            <CheckBox Content="Regra ativa" IsChecked="{Binding Ativa}" VerticalAlignment="Center" Margin="0,0,12,4" />
+            <Button Content="Salvar amarração" Classes="accent" Command="{Binding SalvarCommand}" Margin="0,0,0,4" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Simulador -->
+      <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Simulador de resolução contábil" FontWeight="SemiBold" FontSize="13" />
+          <WrapPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Filtro (ex.: CFOP)" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding SimFiltro}" Width="110" Watermark="1102" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="Conta do cadastro (opc.)" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding SimContaCadastro}" Width="130" Watermark="2.1.01.005" />
+            </StackPanel>
+          </WrapPanel>
+          <WrapPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Documento" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding SimDocumento}" Width="110" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,4">
+              <TextBlock Text="Participante" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding SimParticipante}" Width="140" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="Veículo" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding SimVeiculo}" Width="85" />
+            </StackPanel>
+          </WrapPanel>
+          <Button Content="Simular lançamento" Command="{Binding SimularCommand}" HorizontalAlignment="Left" />
+          <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="4" Padding="8">
+            <TextBlock Text="{Binding ResultadoSimulacao}" FontSize="12" FontFamily="Consolas, monospace" TextWrapping="Wrap" Foreground="#0F172A" />
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <c:MensagensView Grid.Row="4" />
+  </Grid>
+</UserControl>

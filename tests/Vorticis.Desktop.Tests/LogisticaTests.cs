@@ -78,8 +78,28 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         });
         Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Sistema", "Relatórios"], Menus(todos[7]));
         Assert.DoesNotContain(todos[7].Menus, m => Sem(m) == "Integrações");
+        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Contabilidade").Filhos!, i => i.Chave == AmarracaoContabilViewModel.ChaveTela);
+        Assert.IsType<AmarracaoContabilViewModel>(todos[7].ViewModelDaTela(AmarracaoContabilViewModel.ChaveTela));
         Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Relatórios").Filhos!, i => i.Chave == RelatoriosCustomizadosViewModel.ChaveTela);
         Assert.Empty(todos[7].Modulo.ItensCadastros);   // cadastros ficam dentro dos módulos operacionais
+        // motor hierárquico de amarração contábil (exceção > regra específica > padrão + cadastro > pendência)
+        var regrasAmarr = new[]
+        {
+            new Vorticis.Application.Contabil.RegraAmarracaoContabil(1, "Compras", "compra_nota", null, "1.1.04.001", "2.1.01.001", "NF {DOCUMENTO} - {PARTICIPANTE}", false, "LOTE", 100, true),
+            new Vorticis.Application.Contabil.RegraAmarracaoContabil(2, "Compras", "compra_nota", "1556", "3.2.01.010", "2.1.01.001", "Uso/Consumo {DOCUMENTO}", false, "ONLINE", 50, true),
+        };
+        var rEsp = Vorticis.Application.Contabil.MotorAmarracaoContabil.Resolver(regrasAmarr, "Compras", "compra_nota", filtro: "1556", documento: "900");
+        Assert.True(rEsp.Sucesso);
+        Assert.Equal(("3.2.01.010", "2.1.01.001", "ONLINE", "Uso/Consumo 900"), (rEsp.Valor.ContaDebito, rEsp.Valor.ContaCredito, rEsp.Valor.ModoIntegracao, rEsp.Valor.Historico));
+        var rPad = Vorticis.Application.Contabil.MotorAmarracaoContabil.Resolver(regrasAmarr, "Compras", "compra_nota", filtro: "1102", contaCadastroVinculado: "2.1.01.099", substituirCreditoPeloCadastro: true, documento: "901", participante: "Alpha");
+        Assert.True(rPad.Sucesso);
+        Assert.Equal(("1.1.04.001", "2.1.01.099", "NF 901 - Alpha"), (rPad.Valor.ContaDebito, rPad.Valor.ContaCredito, rPad.Valor.Historico));
+        var rExc = Vorticis.Application.Contabil.MotorAmarracaoContabil.Resolver(regrasAmarr, "Compras", "compra_nota", contaDebitoDocumento: "1.2.03.001", contaCreditoDocumento: "2.1.01.002");
+        Assert.True(rExc.Sucesso);
+        Assert.Equal(("1.2.03.001", "2.1.01.002"), (rExc.Valor.ContaDebito, rExc.Valor.ContaCredito));
+        var rPend = Vorticis.Application.Contabil.MotorAmarracaoContabil.Resolver(regrasAmarr, "Frotas", "frota_abastecimento");
+        Assert.False(rPend.Sucesso);
+        Assert.Contains("Pendente de amarração contábil", rPend.Erros[0]);
         // exportação do layout customizado (.xlsx e .csv) e releitura com mapeamento pelas colunas renomeadas
         var vmFrotas = Assert.IsType<LayoutsImportacaoViewModel>(todos[0].ViewModelDaTela(LayoutsImportacaoViewModel.ChaveTela));
         vmFrotas.Colunas[0].NomeColunaPlanilha = "PLACA_CUSTOM";

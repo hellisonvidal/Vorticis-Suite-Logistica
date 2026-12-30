@@ -198,6 +198,14 @@ O módulo **Configurações** centraliza as configurações de todos os módulos
 3. Clique em **Exportar modelo Excel (.xlsx)** ou **Exportar modelo CSV (.csv)** para gerar a planilha pronta para preenchimento.
 4. Após alimentar a planilha com os dados, clique em **Escolher planilha (.xlsx / .csv)...**, confira a prévia e clique em **Importar dados**.
 
+## Central de amarração contábil
+
+**Onde fica:** módulo **Configurações** › *Contabilidade › Central de amarração contábil*.
+
+1. Escolha o **Módulo** (*Compras*, *Faturamento*, *Transporte*, *Financeiro*, *Frotas* ou *Imobilizado*) e o **Evento operacional** (ex.: *Nota fiscal de entrada*, *Abastecimento de veículo*, *Baixa de Contas a Pagar*).
+2. Informe opcionalmente um **Filtro** (ex.: CFOP `1102` ou tipo de despesa), as contas analíticas de **Débito** e **Crédito**, o **Histórico padrão** (com marcadores `{DOCUMENTO}`, `{PARTICIPANTE}`, `{VEICULO}`, `{DATA}`), o **Modo de integração** (*Em lote* ou *On-line*) e se deve atribuir automaticamente o **Centro de Custo do Veículo/Frota**.
+3. Use o **Simulador de resolução contábil** na própria tela para testar qual regra vence na hierarquia e conferir a partida `D / C` gerada.
+
 ## Quem pode usar cada área
 
 As permissões são as dos perfis de acesso (módulo **Configurações** › *Sistema › Usuários* e *Perfis de acesso*): cada tela continua exigindo a função da sua área (ex.: Frota › Manutenção, Financeiro › Contas a pagar, Contábil › Lançamentos). Assim, o motorista-chefe pode trabalhar só no módulo Frotas, o comprador só em Compras e o financeiro só no módulo Financeiro, no mesmo programa; os módulos sem nenhuma função liberada mostram as telas bloqueadas.
