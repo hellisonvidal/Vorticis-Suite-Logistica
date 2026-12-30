@@ -63,17 +63,31 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         ItemMenu.Tela("Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", CentralOperacionalViewModel.ChaveTela),
     ];
 
-    /// <summary>Abas de Cadastros › Parâmetros: os parâmetros das áreas do módulo (a aba Menus vem por último).</summary>
+    /// <summary>Abas de Cadastros › Parâmetros: os parâmetros das áreas do módulo (a aba Contabilidade, quando aplicável, e Menus vêm por último).</summary>
     protected abstract IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros { get; }
+
+    /// <summary>Funções contábeis do módulo, reunidas na aba "Contabilidade" de Cadastros › Parâmetros (vazio na Gestão e na própria Contabilidade).</summary>
+    protected virtual IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabilidadeParametros => [];
 
     /// <summary>
     /// Cadastros › Parâmetros é uma janela com uma aba para cada área do módulo (cada uma é a tela de parâmetros da área, com os mesmos campos e a
-    /// mesma gravação) e a aba Menus, onde o usuário esconde os itens de menu deste módulo que não usa.
+    /// mesma gravação), a aba Contabilidade (com as funções contábeis do módulo) e a aba Menus, onde o usuário esconde os itens de menu que não usa.
     /// Em Configurações › Parâmetros de emissão ficam centralizados os parâmetros de NF-e, NFS-e e CT-e/MDF-e.
     /// </summary>
     protected override void RegistrarTelasPrimeiro(CatalogoTelas catalogo)
     {
-        catalogo.Instancia("ParametrosLogistica", m => new ParametrosAbasViewModel(m, [.. AbasParametros.Select(a => (a.Titulo, Chave(a.Parte, TelasComuns.Parametros)))]),
+        if (FuncoesContabilidadeParametros.Count > 0)
+        {
+            var funcoes = FuncoesContabilidadeParametros;
+            catalogo.Instancia("ParametrosContabilidadeLogistica", m => new ParametrosContabilidadeModuloViewModel(m, funcoes),
+                    atualizarPermissoes: v => v.AtualizarPermissoes())
+                .Tela(ParametrosContabilidadeModuloViewModel.ChaveTela, "Cadastros › Parâmetros › Contabilidade", m => m.TemAcessoNaEmpresa);
+        }
+        catalogo.Instancia("ParametrosLogistica", m => new ParametrosAbasViewModel(m,
+                [
+                    .. AbasParametros.Select(a => (a.Titulo, Chave(a.Parte, TelasComuns.Parametros))),
+                    .. (FuncoesContabilidadeParametros.Count > 0 ? new[] { ("Contabilidade", ParametrosContabilidadeModuloViewModel.ChaveTela) } : []),
+                ]),
                 atualizarPermissoes: v => v.AtualizarPermissoes(), aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(TelasComuns.Parametros, "Cadastros › Parâmetros", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
         catalogo.Instancia("ParametrosEmissaoLogistica", m => new ParametrosEmissaoLogisticaViewModel(m),
@@ -150,27 +164,23 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         return itens.Count > 0 ? [ItemMenu.Separador, .. itens] : [];
     }
 
-    /// <summary>
-    /// Menu Contabilidade de cada módulo: a ligação com o módulo Contabilidade (consulta do plano de contas e dos lançamentos gerados pelo módulo,
-    /// as regras de contabilização do módulo e a contabilização em lote, quando a empresa usa esse tipo de contabilização).
-    /// </summary>
-    protected IReadOnlyList<ItemMenu> MenuContabilidade(params ItemMenu[] doModulo) =>
-    [
-        ItemMenu.Submenu("Conta_bilidade",
-        [
-            .. De(Contabil, ItemMenu.Tela("Plano de contas", C.ViewModels.Telas.PlanoContas),
-                  ItemMenu.Tela("Consulta de lançamentos", C.ViewModels.Telas.ConsultaLancamentos),
-                  ItemMenu.Tela("Saldos de contas", C.ViewModels.Telas.ConsultaSaldos)),
-            .. doModulo.Length > 0 ? [ItemMenu.Separador, .. doModulo] : Array.Empty<ItemMenu>(),
-            ItemMenu.Separador,
-            ItemMenu.Tela("Contabilização em lote", TelasComuns.ContabilizacaoLote).SoCom(MainViewModelBase.RecursoContabilizacaoLote),
-        ]),
-    ];
-
-    /// <summary>Regras de contabilização e contabilização das notas fiscais (módulos com a parte Fiscal).</summary>
-    protected IReadOnlyList<ItemMenu> ContabilizacaoNotas() =>
-        De(Fiscal, ItemMenu.Tela("Regras de contabilização", Ft.RegrasContabilizacao),
-           ItemMenu.Tela("Contabilizar notas fiscais", Ft.ContabilizarNotas).SoCom(F.ModuloFiscal.RecursoContabilizacaoLote));
+    /// <summary>Funções contábeis padrão de cada módulo operacional (exibidas na aba Contabilidade de Cadastros › Parâmetros).</summary>
+    protected IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabeisPadrao(bool incluirNotasFiscais = false)
+    {
+        var itens = new List<(string, string)>
+        {
+            ("Plano de contas", C.ViewModels.Telas.PlanoContas),
+            ("Consulta de lançamentos", C.ViewModels.Telas.ConsultaLancamentos),
+            ("Saldos de contas", C.ViewModels.Telas.ConsultaSaldos),
+        };
+        if (incluirNotasFiscais)
+        {
+            itens.Add(("Regras de contabilização", Ft.RegrasContabilizacao));
+            itens.Add(("Contabilizar notas fiscais", Ft.ContabilizarNotas));
+        }
+        itens.Add(("Contabilização em lote", TelasComuns.ContabilizacaoLote));
+        return itens;
+    }
 
     /// <summary>Relatórios de manutenção da frota.</summary>
     protected IReadOnlyList<ItemMenu> RelatoriosManutencao() => De(Frota,
@@ -193,6 +203,7 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
 public sealed class ModuloFrotaLogistica() : ModuloLogistica(Frota, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros => [("Frota e manutenção", Frota)];
+    protected override IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabilidadeParametros => FuncoesContabeisPadrao();
     public override string NomeCurto => "Frotas";
     public override string Subtitulo => "Veículos, motoristas, abastecimentos, viagens, diárias, pedágio, manutenção e multas";
     public override bool EmpresasNoMenuCadastros => true;
@@ -223,7 +234,6 @@ public sealed class ModuloFrotaLogistica() : ModuloLogistica(Frota, Contabil)
                 ItemMenu.Tela("Planos de manutenção", T.Planos),
                 ItemMenu.Tela("Peças e serviços", T.Itens)),
             ItemMenu.Submenu("M_onitores", ItemMenu.Tela("Monitor de multas de trânsito", T.Multas))),
-        .. MenuContabilidade(),
         Relatorios(De(Frota,
             ItemMenu.Tela("Painel da frota", T.Painel),
             ItemMenu.Tela("Resumo gerencial da frota", T.RelResumo),
@@ -250,6 +260,7 @@ public sealed class ModuloFrotaLogistica() : ModuloLogistica(Frota, Contabil)
 public sealed class ModuloTransporte() : ModuloLogistica(Frota, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros => [("Frota e transporte", Frota)];
+    protected override IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabilidadeParametros => FuncoesContabeisPadrao();
     public override string NomeCurto => "Transporte";
     public override string Subtitulo => "TMS: tabelas de frete, rotas, cotações, coletas, entregas, roteirizador e CIOT";
     public override string CorDestaque => "#0D9488";
@@ -269,7 +280,6 @@ public sealed class ModuloTransporte() : ModuloLogistica(Frota, Contabil)
                 ItemMenu.Separador,
                 ItemMenu.Tela("Roteirizador", T.Roteirizador),
                 ItemMenu.Tela("CIOT – operações de transporte", T.Ciot))),
-        .. MenuContabilidade(),
         Relatorios(De(Frota,
             ItemMenu.Tela(TabelasTms.TituloFretesCliente, T.RelFretesCliente),
             ItemMenu.Tela(TabelasTms.TituloFretesTrecho, T.RelFretesTrecho),
@@ -285,6 +295,7 @@ public sealed class ModuloTransporte() : ModuloLogistica(Frota, Contabil)
 public sealed class ModuloFaturamento() : ModuloLogistica(Frota, Gerencial, Fiscal, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros => [("Faturamento", Gerencial), ("CT-e e faturas de frete", Frota)];
+    protected override IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabilidadeParametros => FuncoesContabeisPadrao(incluirNotasFiscais: true);
     public override string NomeCurto => "Faturamento";
     public override string Subtitulo => "CT-e, MDF-e, faturas de frete, vendas, notas fiscais de saída e NFS-e";
     public override string CorDestaque => "#EA580C";
@@ -297,7 +308,6 @@ public sealed class ModuloFaturamento() : ModuloLogistica(Frota, Gerencial, Fisc
     public override IReadOnlyList<ItemMenu> Menus =>
     [
         ItemMenu.Submenu("_Faturamento", [.. FuncoesFaturamento()]),
-        .. MenuContabilidade([.. ContabilizacaoNotas()]),
         Relatorios(RelatoriosFaturamento()),
     ];
 }
@@ -306,6 +316,7 @@ public sealed class ModuloFaturamento() : ModuloLogistica(Frota, Gerencial, Fisc
 public sealed class ModuloCompras() : ModuloLogistica(Gerencial, Fiscal, Frota, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros => [("Compras e estoque", Gerencial)];
+    protected override IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabilidadeParametros => FuncoesContabeisPadrao(incluirNotasFiscais: true);
     public override string NomeCurto => "Compras";
     public override string Subtitulo => "Pedidos de compra, notas de entrada, XML, estoque e contas a pagar";
     public override string CorDestaque => "#CA8A04";
@@ -329,7 +340,6 @@ public sealed class ModuloCompras() : ModuloLogistica(Gerencial, Fiscal, Frota, 
         ]),
         // o financeiro das compras: as contas a pagar aos fornecedores (as baixas e a conciliação seguem no Financeiro)
         .. De(Gerencial, ItemMenu.Submenu("F_inanceiro", ItemMenu.Tela("Contas a pagar", Ft.ContasPagar))),
-        .. MenuContabilidade([.. ContabilizacaoNotas()]),
         Relatorios(RelatoriosCompras(), RelatoriosContasPagar()),
     ];
 }
@@ -338,6 +348,7 @@ public sealed class ModuloCompras() : ModuloLogistica(Gerencial, Fiscal, Frota, 
 public sealed class ModuloFinanceiro() : ModuloLogistica(Gerencial, Fiscal, Frota, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros => [("Financeiro", Gerencial)];
+    protected override IReadOnlyList<(string Titulo, string ChaveTela)> FuncoesContabilidadeParametros => FuncoesContabeisPadrao();
     public override string NomeCurto => "Financeiro";
     public override string Subtitulo => "Contas a receber, consórcios, financiamentos, conciliação, imobilizado, cobranças e BI";
     public override string CorDestaque => "#16A34A";
@@ -366,7 +377,6 @@ public sealed class ModuloFinanceiro() : ModuloLogistica(Gerencial, Fiscal, Frot
                   ItemMenu.Tela("Cálculo e lançamento da depreciação", C.ViewModels.Telas.Depreciacao)),
         ]),
         .. De(Gerencial, ItemMenu.Submenu("_Monitores", ItemMenu.Tela("Monitor de cobranças", E.ViewModels.ErpTelas.MonitorCobrancas))),
-        .. MenuContabilidade(),
         Relatorios(De(Gerencial,
             ItemMenu.Tela("Relatório de contas a receber", Ft.RelDuplicatasReceber),
             ItemMenu.Tela("Posição por vencimento", Ft.RelPosicaoDuplicatas),

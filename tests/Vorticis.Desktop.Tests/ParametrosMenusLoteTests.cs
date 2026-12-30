@@ -41,9 +41,10 @@ public class ParametrosMenusLoteTests(SessaoHeadless headless, Vorticis.Infra.Te
         // cada módulo da Suite: Cadastros › Parâmetros com as abas das suas áreas e a aba Menus
         var esperado = new Dictionary<string, string[]>
         {
-            ["Frotas"] = ["Frota e manutenção", "Menus"], ["Transporte"] = ["Frota e transporte", "Menus"], ["Faturamento"] = ["Faturamento", "CT-e e faturas de frete", "Menus"],
-            ["Compras"] = ["Compras e estoque", "Menus"], ["Financeiro"] = ["Financeiro", "Menus"], ["Gestão"] = ["Gestão", "Menus"],
-            ["Contabilidade"] = ["Contábil", "Menus"],
+            ["Frotas"] = ["Frota e manutenção", "Contabilidade", "Menus"], ["Transporte"] = ["Frota e transporte", "Contabilidade", "Menus"],
+            ["Faturamento"] = ["Faturamento", "CT-e e faturas de frete", "Contabilidade", "Menus"],
+            ["Compras"] = ["Compras e estoque", "Contabilidade", "Menus"], ["Financeiro"] = ["Financeiro", "Contabilidade", "Menus"],
+            ["Gestão"] = ["Gestão", "Menus"], ["Contabilidade"] = ["Contábil", "Menus"],
         };
         foreach (var m in ModuloLogistica.Todos())
         {

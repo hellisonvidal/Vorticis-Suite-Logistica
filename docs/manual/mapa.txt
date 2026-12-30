@@ -219,3 +219,4 @@ grafico.bi.fornecedores=13-logistica.md#bi-indicadores
 filiais=03-contabil.md#matriz-e-filiais
 relgrupo=03-contabil.md#relatorios-de-matriz-e-filiais
 centraloperacional=13-logistica.md#central-operacional
+parametroscontabilidade=13-logistica.md#parametros

@@ -114,7 +114,7 @@ Os relatórios são os mesmos dos outros módulos (mesmos filtros, PDF e Excel) 
 
 **Para que serve:** reunir, numa janela só, os parâmetros das áreas do módulo e as suas preferências de menu.
 
-**Onde fica:** *Cadastros › Parâmetros* de cada módulo. A janela tem uma **aba** para cada área do módulo e a aba **Menus**:
+**Onde fica:** *Cadastros › Parâmetros* de cada módulo. A janela tem uma **aba** para cada área do módulo, a aba **Contabilidade** (nos módulos Frotas, Transporte, Faturamento, Compras e Financeiro — reunindo plano de contas, consulta de lançamentos, saldos, contabilização em lote e, em Faturamento e Compras, regras de contabilização e contabilização de notas fiscais) e a aba **Menus**:
 
 | Módulo | Abas |
 |---|---|

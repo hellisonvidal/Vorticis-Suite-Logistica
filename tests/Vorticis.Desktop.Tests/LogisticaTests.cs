@@ -47,11 +47,11 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             Assert.All(vm.Atalhos.Where(a => a.Chave is not null), a => Assert.Contains(a.Chave!, Chaves(vm).Append(TelasComuns.ManualContextual)));
         }
         static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(1).SkipLast(2).Select(Sem)];
-        Assert.Equal(["Operação", "Manutenção", "Monitores", "Contabilidade", "Relatórios"], Menus(todos[0]));
-        Assert.Equal(["Operação", "Contabilidade", "Relatórios"], Menus(todos[1]));
-        Assert.Equal(["Faturamento", "Contabilidade", "Relatórios"], Menus(todos[2]));
-        Assert.Equal(["Compras", "Financeiro", "Contabilidade", "Relatórios"], Menus(todos[3]));
-        Assert.Equal(["Contas", "Imobilizado", "Monitores", "Contabilidade", "Relatórios"], Menus(todos[4]));
+        Assert.Equal(["Operação", "Manutenção", "Monitores", "Relatórios"], Menus(todos[0]));
+        Assert.Equal(["Operação", "Relatórios"], Menus(todos[1]));
+        Assert.Equal(["Faturamento", "Relatórios"], Menus(todos[2]));
+        Assert.Equal(["Compras", "Financeiro", "Relatórios"], Menus(todos[3]));
+        Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
         Assert.Equal(["Painel", "Monitores", "Relatórios"], Menus(todos[5]));
         Assert.Contains("Lançamentos", Menus(todos[6]));
         // a Manutenção virou menu do Frotas, com as ordens, a autorização e os cadastros de planos e de peças
@@ -78,10 +78,20 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                      todos[4].Menus.Single(m => m.Titulo == "_Contas").Filhos!.Select(f => f.Titulo));
         Assert.Equal(["Bens financiados e consorciados", "-", "Cadastro de bens", "Cálculo e lançamento da depreciação"],
                      todos[4].Menus.Single(m => m.Titulo == "_Imobilizado").Filhos!.Select(f => f.Titulo));
-        // todos os módulos (menos a própria Contabilidade e a Gestão, só de consulta) se ligam à Contabilidade
-        Assert.All(todos.Take(5), vm => Assert.Contains(Folhas(vm.Menus.Single(m => Sem(m) == "Contabilidade").Filhos!), i => i.Chave == ViewModels.Telas.PlanoContas));
-        Assert.All(todos.Take(5), vm => Assert.Contains(Folhas(vm.Menus).Where(i => i.Recurso == MainViewModelBase.RecursoContabilizacaoLote), i => i.Chave == TelasComuns.ContabilizacaoLote));
-        Assert.Contains(Folhas(todos[2].Menus), i => i.Chave == Fiscal.Desktop.ViewModels.Telas.RegrasContabilizacao);
+        // nenhum módulo traz menu Contabilidade na barra: as funções contábeis ficam na aba Contabilidade de Cadastros › Parâmetros
+        Assert.All(todos, vm => Assert.DoesNotContain(vm.Menus, m => Sem(m) == "Contabilidade"));
+        Assert.All(todos.Take(5), vm =>
+        {
+            var par = Assert.IsType<ParametrosAbasViewModel>(vm.ViewModelDaTela(TelasComuns.Parametros));
+            var abaContab = Assert.Single(par.Abas, a => a.Titulo == "Contabilidade");
+            var contabVm = Assert.IsType<ParametrosContabilidadeModuloViewModel>(abaContab.Conteudo);
+            Assert.Contains(contabVm.FuncoesContabeis, f => f.ChaveTela == ViewModels.Telas.PlanoContas);
+            Assert.Contains(contabVm.FuncoesContabeis, f => f.ChaveTela == TelasComuns.ContabilizacaoLote);
+        });
+        var contabFat = Assert.IsType<ParametrosContabilidadeModuloViewModel>(
+            Assert.IsType<ParametrosAbasViewModel>(todos[2].ViewModelDaTela(TelasComuns.Parametros)).Abas.Single(a => a.Titulo == "Contabilidade").Conteudo);
+        Assert.Contains(contabFat.FuncoesContabeis, f => f.ChaveTela == Fiscal.Desktop.ViewModels.Telas.RegrasContabilizacao);
+        Assert.Contains(contabFat.FuncoesContabeis, f => f.ChaveTela == Fiscal.Desktop.ViewModels.Telas.ContabilizarNotas);
         // BI no Financeiro e, por categoria, na Gestão (com os relatórios de todos os módulos)
         var biFinanceiro = todos[4].Menus[^3].Filhos!.Single(m => Sem(m) == "BI – indicadores").Filhos!;
         Assert.Equal(Fiscal.Desktop.GraficosFiscais.Bi.Select(g => g.Titulo), biFinanceiro.Select(i => i.Titulo));
