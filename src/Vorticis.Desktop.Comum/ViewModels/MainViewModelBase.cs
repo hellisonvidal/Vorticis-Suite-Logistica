@@ -84,6 +84,7 @@ public static class TelasComuns
     /// <summary>Configurações › Parâmetros de emissão (NF-e, NFS-e e CT-e/MDF-e).</summary>
     public const string EmissaoFiscal = "emissaofiscal";
     public const string Licenca = "licenca";
+    public const string Atualizacao = "atualizacao";
     public const string Sobre = "sobre";
     /// <summary>Ajuda › Manual do usuário (abre no índice ou no último tópico).</summary>
     public const string Manual = "manual";
@@ -260,6 +261,8 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
             .Tela(TelasComuns.ManualContextual, "Ajuda › Manual do usuário", null, v => { v.IrParaTela(_telaDaAjuda); return Task.CompletedTask; });
         c.Instancia(nameof(Sobre), m => new SobreViewModel(m))
             .Tela(TelasComuns.Sobre, $"Ajuda › Sobre o {Modulo.Nome}", null, v => { v.Atualizar(); return Task.CompletedTask; });
+        c.Instancia("Atualizacao", m => new AtualizacaoViewModel(m))
+            .Tela(TelasComuns.Atualizacao, "Atualização do sistema", null);
     }
 
     /// <summary>
@@ -340,17 +343,26 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
             menusModulo[posConsultas] = c with { Filhos = [.. c.Filhos ?? [], ItemMenu.Separador, calendario] };
         }
         else menusModulo.Add(ItemMenu.Submenu("_Obrigações", calendario));
+        var ajuda = new List<ItemMenu>
+        {
+            ItemMenu.Tela("Tela inicial", TelasComuns.Inicio),
+            ItemMenu.Tela("Manual do usuário", TelasComuns.Manual, "F1"),
+            ItemMenu.Separador,
+            ItemMenu.Tela("Verificar atualizações", TelasComuns.Atualizacao),
+            ItemMenu.Tela("Licença e registro", TelasComuns.Licenca),
+            ItemMenu.Tela($"Sobre o {Modulo.Nome}", TelasComuns.Sobre),
+        };
+        if (!Modulo.MenuConfiguracoesNaBarra)
+        {
+            ajuda.Add(ItemMenu.Separador);
+            ajuda.Add(ItemMenu.Tela("Sair (trocar de usuário)", TelasComuns.Sair));
+        }
         return
         [
             ItemMenu.Submenu("_Cadastros", [.. cadastros]),
             .. menusModulo,
-            ItemMenu.Submenu("Con_figurações", [.. MenuConfiguracoes()]),
-            ItemMenu.Submenu("_Ajuda",
-                ItemMenu.Tela("Tela inicial", TelasComuns.Inicio),
-                ItemMenu.Tela("Manual do usuário", TelasComuns.Manual, "F1"),
-                ItemMenu.Separador,
-                ItemMenu.Tela("Licença e registro", TelasComuns.Licenca),
-                ItemMenu.Tela($"Sobre o {Modulo.Nome}", TelasComuns.Sobre)),
+            .. (Modulo.MenuConfiguracoesNaBarra ? new[] { ItemMenu.Submenu("Con_figurações", [.. MenuConfiguracoes()]) } : []),
+            ItemMenu.Submenu("_Ajuda", [.. ajuda]),
         ];
     }
 

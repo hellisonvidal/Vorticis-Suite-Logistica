@@ -50,7 +50,7 @@ public class SuiteLogisticaTests(BancoDeTeste db, SessaoHeadless headless) : ICl
     public async Task Sete_modulos_na_ordem_do_trabalho_com_icone_e_cor() => Assert.True(await ForaDaSessao(headless.Sessao.Dispatch(() =>
     {
         var suite = NovaSuite(LayoutSuite.Lateral);
-        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Administração"], suite.Modulos.Select(m => m.Nome));
+        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Configurações"], suite.Modulos.Select(m => m.Nome));
         Assert.All(suite.Modulos, m => Assert.NotNull(m.Icone));
         Assert.Equal(8, suite.Modulos.Select(m => m.Vm.Modulo.CorDestaque).Distinct().Count());
         Assert.Equal("Frotas", suite.Principal.Modulo.NomeCurto);   // o login é feito no módulo Frotas e vale para todos
@@ -163,15 +163,14 @@ public class SuiteLogisticaTests(BancoDeTeste db, SessaoHeadless headless) : ICl
                 await EntrarAsync(suite);
                 suite.Ativo.Vm.AbrirCommand.Execute(Vorticis.Frota.Desktop.ViewModels.FrotaTelas.Veiculos);   // uma função aberta
                 Dispatcher.UIThread.RunJobs();
-                // não há menu Exibir em nenhum módulo nem o Layout da Suite em Configurações (o layout fica no botão Layout)
+                // não há menu Exibir nem menu Configurações repetido na barra (as configurações ficam no módulo Configurações)
                 foreach (var m in suite.Modulos)
                 {
                     suite.TrocarCommand.Execute(m);
                     Dispatcher.UIThread.RunJobs();
                     var menus = janela.FindControl<Menu>("MenuPrincipal")!.Items.OfType<MenuItem>().Select(i => i.Header as string).ToList();
                     Assert.DoesNotContain("E_xibir", menus);
-                    var config = janela.FindControl<Menu>("MenuPrincipal")!.Items.OfType<MenuItem>().Single(i => i.Header as string == "Con_figurações");
-                    Assert.DoesNotContain(config.Items.OfType<MenuItem>(), i => (i.Header as string)?.Contains("Layout") == true);
+                    Assert.DoesNotContain("Con_figurações", menus);
                 }
                 suite.TrocarCommand.Execute(suite.Modulos[0]);
                 Dispatcher.UIThread.RunJobs();

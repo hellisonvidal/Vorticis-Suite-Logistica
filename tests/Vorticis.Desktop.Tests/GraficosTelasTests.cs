@@ -24,17 +24,19 @@ public class GraficosTelasTests(SessaoHeadless headless, BancoDeTeste db) : ICla
     [Fact]
     public void Menu_de_graficos_por_area_com_telas_conhecidas()
     {
-        // cada módulo da Suite Logística tem, em Relatórios › Gráficos, os gráficos da sua área
+        static IEnumerable<ItemMenu> Folhas(IEnumerable<ItemMenu> itens) => itens.SelectMany(i => i.Filhos is null ? [i] : Folhas(i.Filhos));
+        // cada módulo da Suite Logística tem, em Relatórios › Gráficos, os gráficos da sua área (e a Gestão reúne todos por submenu)
         var porModulo = new Dictionary<string, int>();
         foreach (var m in Logistica.Desktop.ModuloLogistica.Todos())
         {
             var vm = new Logistica.Desktop.MainViewModel(m);
             var graficos = vm.Menus.Single(x => x.Titulo == "_Relatórios").Filhos!.SingleOrDefault(x => x.Titulo == "Grá_ficos");
             if (graficos is null) continue;
-            porModulo[m.NomeCurto] = graficos.Filhos!.Count;
-            Assert.All(graficos.Filhos!, i => Assert.True(vm.ConheceTela(i.Chave!), i.Chave));
+            var folhas = Folhas(graficos.Filhos!).Where(i => !i.EhSeparador).ToList();
+            porModulo[m.NomeCurto] = folhas.Count;
+            Assert.All(folhas, i => Assert.True(vm.ConheceTela(i.Chave!), i.Chave));
         }
-        Assert.Equal(new Dictionary<string, int> { ["Frotas"] = 3, ["Transporte"] = 3, ["Financeiro"] = 2, ["Contabilidade"] = 1 }, porModulo);
+        Assert.Equal(new Dictionary<string, int> { ["Frotas"] = 3, ["Transporte"] = 3, ["Financeiro"] = 2, ["Gestão"] = 9, ["Contabilidade"] = 1 }, porModulo);
     }
 
     [Fact]

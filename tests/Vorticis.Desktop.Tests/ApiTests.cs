@@ -75,9 +75,9 @@ public class ApiTests(BancoDeTeste db) : IClassFixture<BancoDeTeste>
     [Fact]
     public void So_a_Suite_tem_o_menu_da_API_e_a_tela_conhece_as_funcoes()
     {
-        var suite = new MainViewModel(new ModuloFrotaLogistica());
-        var config = suite.Menus.Single(m => m.Titulo == "Con_figurações").Filhos!;
-        Assert.Contains(config, i => i.Chave == Comum.ViewModels.TelasComuns.Api);
+        var suite = new MainViewModel(new ModuloConfiguracoes());
+        var integracoes = suite.Menus.Single(m => m.Titulo.Replace("_", "") == "Emissão e integrações").Filhos!;
+        Assert.Contains(integracoes, i => i.Chave == Comum.ViewModels.TelasComuns.Api);
         Assert.True(suite.ConheceTela(Comum.ViewModels.TelasComuns.Api));
         Assert.DoesNotContain(new Vorticis.Desktop.ViewModels.MainViewModel().Menus.Single(m => m.Titulo == "Con_figurações").Filhos!,
                               i => i.Chave == Comum.ViewModels.TelasComuns.Api);

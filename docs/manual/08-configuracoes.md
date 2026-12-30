@@ -70,6 +70,15 @@ Todos os documentos começam no ambiente de **Homologação** (testes sem valida
 
 **Quem pode alterar:** os parâmetros de NF-e e NFS-e exigem a função *Importar XML e digitar notas fiscais*; os de CT-e e MDF-e exigem *Cadastros da frota* ou *TMS*. Quem só tem permissão de consulta visualiza os valores sem poder alterá-los.
 
+## Atualizar o sistema
+
+**Para que serve:** verificar se há uma versão mais nova do Vorticis Suite Logística disponível e baixar o instalador direto por dentro do programa, mantendo todos os dados e configurações intactos.
+**Onde fica:** *Ajuda › Verificar atualizações* (em qualquer módulo) ou no módulo **Configurações** em *Sistema › Atualizar sistema*.
+
+1. Ao abrir a tela, o sistema consulta automaticamente a versão mais recente publicada. Você também pode clicar em **Verificar agora**.
+2. Quando houver uma atualização disponível, aparecem o número da nova versão e o resumo das novidades.
+3. Clique em **Baixar e instalar atualização** para baixar o instalador para a pasta temporária do computador e iniciá-lo em seguida. Se preferir baixar manualmente, use **Abrir página de releases**.
+
 ## Solução de problemas
 
 ### O programa abriu na tela de conexão

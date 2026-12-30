@@ -45,7 +45,7 @@ public class ParametrosMenusLoteTests(SessaoHeadless headless, Vorticis.Infra.Te
             ["Faturamento"] = ["Faturamento", "CT-e e faturas de frete", "Contabilidade", "Menus"],
             ["Compras"] = ["Compras e estoque", "Contabilidade", "Menus"], ["Financeiro"] = ["Financeiro", "Contabilidade", "Menus"],
             ["Gestão"] = ["Gestão", "Menus"], ["Contabilidade"] = ["Contábil", "Menus"],
-            ["Administração"] = ["Frota e transporte", "Faturamento e fiscal", "Gerencial e financeiro", "Contábil", "Menus"],
+            ["Configurações"] = ["Frota e transporte", "Faturamento e fiscal", "Gerencial e financeiro", "Contábil", "Menus"],
         };
         foreach (var m in ModuloLogistica.Todos())
         {
@@ -80,16 +80,16 @@ public class ParametrosMenusLoteTests(SessaoHeadless headless, Vorticis.Infra.Te
         Assert.Equal(vm.Menus.Count, tudo.Count);
         var relatorios = tudo.Single(n => n.Titulo == "Relatórios");
         Assert.False(relatorios.Essencial);
-        Assert.True(tudo.Single(n => n.Titulo == "Ajuda").Essencial);
+        Assert.True(tudo.Single(n => n.Titulo == "Ajuda").Essencial);                  // contém o Sair
         Assert.True(tudo.Single(n => n.Titulo == "Cadastros").Essencial);               // contém o Parâmetros
-        Assert.True(tudo.Single(n => n.Titulo == "Configurações").Essencial);           // contém o Sair
+        Assert.DoesNotContain(tudo, n => n.Titulo == "Configurações");                  // configurações ficam no módulo Configurações
         Assert.True(tudo.Single(n => n.Titulo == "Cadastros").Filhos.Single(f => f.Titulo == "Parâmetros").Essencial);
         var chavesRelatorios = Todos(vm.Menus.Single(m => Sem(m) == "Relatórios").Filhos!).Where(i => i.Chave is not null).Select(i => i.Chave!).ToList();
         Assert.NotEmpty(chavesRelatorios);
 
         // oculta Relatórios inteiro + tenta ocultar itens essenciais (ignorados) + um item solto de Cadastros
         var parametros = "Cadastros › Parâmetros";
-        vm.AplicarPreferenciasMenu(new PreferenciasMenu(new HashSet<string> { "Relatórios", parametros, "Ajuda", "Configurações › Sair (trocar de usuário)" }, new HashSet<string>()));
+        vm.AplicarPreferenciasMenu(new PreferenciasMenu(new HashSet<string> { "Relatórios", parametros, "Ajuda", "Ajuda › Sair (trocar de usuário)" }, new HashSet<string>()));
         Assert.DoesNotContain(vm.MenusVisiveis, m => Sem(m) == "Relatórios");
         Assert.Equal(vm.Menus.Count - 1, vm.MenusVisiveis.Count);
         Assert.Contains(vm.MenusVisiveis, m => Sem(m) == "Ajuda");

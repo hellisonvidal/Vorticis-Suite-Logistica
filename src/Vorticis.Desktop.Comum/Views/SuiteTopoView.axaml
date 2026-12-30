@@ -121,10 +121,6 @@
           </Button>
           <v:SuiteEscolhaLayoutView />
         </StackPanel>
-        <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center" Margin="4,0,12,0">
-          <TextBlock Text="VORTICIS" FontSize="10" FontWeight="Bold" Foreground="#2563EB" LetterSpacing="2" />
-          <TextBlock Text="Suite Logística" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" />
-        </StackPanel>
         <ItemsControl ItemsSource="{Binding Modulos}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>

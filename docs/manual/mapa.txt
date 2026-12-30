@@ -23,6 +23,7 @@ api=16-api.md#configurar-a-integracao-por-api
 configuracoesgerais=08-configuracoes.md#configuracoes-gerais
 certificados=08-configuracoes.md#certificados-digitais
 emissaofiscal=08-configuracoes.md#parametros-de-emissao-nf-e-nfs-e-e-ct-e
+atualizacao=08-configuracoes.md#atualizar-o-sistema
 obrigacoes=07-obrigacoes.md#calendario-de-obrigacoes
 parametros=02-cadastros-comuns.md#parametros
 contabilizacaolote=03-contabil.md#contabilizacao-em-lote

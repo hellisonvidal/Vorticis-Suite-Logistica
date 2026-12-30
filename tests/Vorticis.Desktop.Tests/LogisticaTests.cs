@@ -31,13 +31,16 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
     public void Sete_modulos_com_as_funcoes_reorganizadas()
     {
         var todos = ModuloLogistica.Todos().Select(m => new MainViewModel(m)).ToList();
-        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Administração"], todos.Select(m => m.Modulo.NomeCurto));
+        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Configurações"], todos.Select(m => m.Modulo.NomeCurto));
         foreach (var vm in todos)
         {
-            // menus do casco em volta dos do módulo; toda função habilitada abre uma tela conhecida; Folha fora
+            // menus do casco em volta dos do módulo (sem menu Configurações repetido na barra); toda função habilitada abre uma tela conhecida; Folha fora
             Assert.Equal("_Cadastros", vm.Menus[0].Titulo);
-            Assert.Equal(["Con_figurações", "_Ajuda"], vm.Menus.TakeLast(2).Select(m => m.Titulo));
-            Assert.Equal("_Relatórios", vm.Menus[^3].Titulo);
+            Assert.Equal("_Ajuda", vm.Menus[^1].Titulo);
+            Assert.DoesNotContain(vm.Menus, m => m.Titulo == "Con_figurações");
+            Assert.Equal("_Relatórios", vm.Menus[^2].Titulo);
+            Assert.Contains(vm.Menus[^1].Filhos!, i => i.Chave == TelasComuns.Atualizacao);
+            Assert.Contains(vm.Menus[^1].Filhos!, i => i.Chave == TelasComuns.Sair);
             var itens = Folhas(vm.Menus).Where(i => !i.EhSeparador).ToList();
             Assert.All(itens.Where(i => i.Habilitado && i.Chave is not null && i.Chave != TelasComuns.Sair), i => Assert.True(vm.ConheceTela(i.Chave!), $"{vm.Modulo.NomeCurto}: {i.Titulo}"));
             Assert.DoesNotContain(vm.ChavesDeTelas, c => c.StartsWith("folha.") || c.StartsWith("VorticisFolha:"));
@@ -46,15 +49,15 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             Assert.Equal(vm.Atalhos.Count, vm.Atalhos.Select(a => a.Gesto).Distinct().Count());
             Assert.All(vm.Atalhos.Where(a => a.Chave is not null), a => Assert.Contains(a.Chave!, Chaves(vm).Append(TelasComuns.ManualContextual)));
         }
-        static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(1).SkipLast(2).Select(Sem)];
+        static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(1).SkipLast(1).Select(Sem)];
         Assert.Equal(["Operação", "Manutenção", "Monitores", "Relatórios"], Menus(todos[0]));
         Assert.Equal(["Operação", "Relatórios"], Menus(todos[1]));
         Assert.Equal(["Faturamento", "Relatórios"], Menus(todos[2]));
         Assert.Equal(["Compras", "Financeiro", "Relatórios"], Menus(todos[3]));
         Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
-        Assert.Equal(["Painel", "Monitores", "Relatórios"], Menus(todos[5]));
+        Assert.Equal(["Painel", "Relatórios"], Menus(todos[5]));
         Assert.Contains("Lançamentos", Menus(todos[6]));
-        Assert.Equal(["Amarração", "Emissão e integrações", "Governança", "Relatórios"], Menus(todos[7]));
+        Assert.Equal(["Amarração", "Emissão e integrações", "Sistema", "Relatórios"], Menus(todos[7]));
         Assert.Empty(todos[7].Modulo.ItensCadastros);   // cadastros ficam dentro dos módulos operacionais
         // a Manutenção virou menu do Frotas, com as ordens, a autorização e os cadastros de planos e de peças
         Assert.Equal(["Ordens de serviço", "Autorização de serviços", "-", "Planos de manutenção", "Peças e serviços"],
@@ -66,12 +69,10 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                       "Pedidos de venda", "Notas fiscais de saída", "Emissão de NF-e (SEFAZ)",
                       "NFS-e – Notas fiscais de serviço", "Emissão de NFS-e (Emissor Nacional)"],
                      todos[2].Menus.Single(m => Sem(m) == "Faturamento").Filhos!.Select(i => i.Titulo));
-        // todos os módulos da Suite trazem os parâmetros centralizados de NF-e, NFS-e e CT-e no menu Configurações
-        Assert.All(todos, vm =>
-        {
-            Assert.Contains(vm.Menus.Single(m => m.Titulo == "Con_figurações").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
-            Assert.IsType<ParametrosEmissaoLogisticaViewModel>(vm.ViewModelDaTela(TelasComuns.EmissaoFiscal));
-        });
+        // os parâmetros de emissão e a atualização ficam centralizados no módulo Configurações (sem menu Configurações repetido nos demais)
+        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Emissão e integrações").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
+        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Sistema").Filhos!, i => i.Chave == TelasComuns.Atualizacao);
+        Assert.All(todos, vm => Assert.IsType<ParametrosEmissaoLogisticaViewModel>(vm.ViewModelDaTela(TelasComuns.EmissaoFiscal)));
         // Compras: compras, estoque e o financeiro das compras (contas a pagar)
         Assert.Equal(["Pedidos de compra", "Notas fiscais de entrada", "Importação de XML", "Notas de compra da manutenção", "-", "_Estoque"],
                      todos[3].Menus.Single(m => Sem(m) == "Compras").Filhos!.Select(i => i.Titulo));
@@ -94,13 +95,18 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             Assert.IsType<ParametrosAbasViewModel>(todos[2].ViewModelDaTela(TelasComuns.Parametros)).Abas.Single(a => a.Titulo == "Contabilidade").Conteudo);
         Assert.Contains(contabFat.FuncoesContabeis, f => f.ChaveTela == Fiscal.Desktop.ViewModels.Telas.RegrasContabilizacao);
         Assert.Contains(contabFat.FuncoesContabeis, f => f.ChaveTela == Fiscal.Desktop.ViewModels.Telas.ContabilizarNotas);
-        // BI no Financeiro e, por categoria, na Gestão (com os relatórios de todos os módulos)
-        var biFinanceiro = todos[4].Menus[^3].Filhos!.Single(m => Sem(m) == "BI – indicadores").Filhos!;
+        // BI no Financeiro; na Gestão, Painel traz Dashboards com gráficos e Relatórios organiza por tipo em submenus
+        var biFinanceiro = todos[4].Menus[^2].Filhos!.Single(m => Sem(m) == "BI – indicadores").Filhos!;
         Assert.Equal(Fiscal.Desktop.GraficosFiscais.Bi.Select(g => g.Titulo), biFinanceiro.Select(i => i.Titulo));
+        var painelGestao = todos[5].Menus.Single(m => Sem(m) == "Painel").Filhos!;
+        Assert.Contains(painelGestao, i => Sem(i) == "Dashboard de rentabilidade (BI)");
+        Assert.Contains(painelGestao, i => Sem(i) == "Dashboards de BI (gráficos)");
+        Assert.Contains(painelGestao, i => Sem(i) == "Dashboards gráficos por área");
+        var relGestao = todos[5].Menus[^2].Filhos!;
+        Assert.Equal(["Relatórios por módulo", "Gráficos", "BI – indicadores"], relGestao.Select(Sem));
         Assert.Equal(["Frotas", "Manutenção", "Transporte", "Faturamento", "Compras", "Financeiro", "Contabilidade"],
-                     todos[5].Menus[^3].Filhos!.TakeWhile(i => !i.EhSeparador).Select(Sem));
-        Assert.Contains(todos[5].Menus[^3].Filhos!, i => Sem(i) == "BI – indicadores");
-        Assert.Contains(todos[5].Menus[^3].Filhos!, i => i.Titulo == "Gráficos – Frota");
+                     relGestao.Single(m => Sem(m) == "Relatórios por módulo").Filhos!.Select(Sem));
+        Assert.Contains(relGestao.Single(m => Sem(m) == "Gráficos").Filhos!, i => i.Titulo == "Gráficos – Frota");
         Assert.Contains(Folhas(todos[5].Menus), i => i.Chave == ViewModels.Telas.Dre);
 
         // cada função de trabalho num módulo só (a Gestão repete os relatórios; o menu Contabilidade e os cadastros fiscais se repetem de propósito)
@@ -114,13 +120,13 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
            Fiscal.Desktop.ViewModels.Telas.ContasPagar, Fiscal.Desktop.ViewModels.Telas.Produtos, Fiscal.Desktop.ViewModels.Telas.RegrasFiscais, FT.Notas);
         Em(4, Fiscal.Desktop.ViewModels.Telas.ContasReceber, Fiscal.Desktop.ViewModels.Telas.ConciliacaoDuplicatas,
            TelasComuns.ContasBancarias, FT.Financiamentos, FT.Consorcios, FT.BensContratos, ViewModels.Telas.Bens);
-        Em(5, Erp.Desktop.ViewModels.ErpTelas.Painel, Erp.Desktop.ViewModels.ErpTelas.MonitorNotas);
+        Em(5, Erp.Desktop.ViewModels.ErpTelas.Painel, FT.Painel, CentralOperacionalViewModel.ChaveTela);
         Em(6, ViewModels.Telas.Lancamento, ViewModels.Telas.Balancete, ViewModels.Telas.Filiais, ViewModels.Telas.RelatorioGrupo);
         Assert.DoesNotContain(FT.Rotas, Chaves(todos[0]));
         Assert.DoesNotContain(Erp.Desktop.ViewModels.ErpTelas.Estoque, Chaves(todos[5]));
         Assert.DoesNotContain(Erp.Desktop.ViewModels.ErpTelas.PedidosCompra, Chaves(todos[5]));
         static IEnumerable<ItemMenu> Trabalho(MainViewModel vm) => Folhas([.. vm.Modulo.ItensCadastros, .. vm.Modulo.Menus.Where(m => Sem(m) is not ("Contabilidade" or "Relatórios"))]);
-        var doModulo = todos.Where(vm => vm.Modulo.NomeCurto is not ("Gestão" or "Contabilidade" or "Administração"))
+        var doModulo = todos.Where(vm => vm.Modulo.NomeCurto is not ("Gestão" or "Contabilidade" or "Configurações"))
                             .SelectMany(vm => Trabalho(vm).Where(x => x.Chave is { } c && c is not (TelasComuns.FormasPagamento or Fiscal.Desktop.ViewModels.Telas.Produtos
                                                                                                     or Fiscal.Desktop.ViewModels.Telas.RegrasFiscais))
                                                           .Select(x => (Modulo: vm.Modulo.NomeCurto, Chave: x.Chave!)).Distinct()).ToList();

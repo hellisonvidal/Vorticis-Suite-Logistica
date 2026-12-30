@@ -25,9 +25,9 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
     /// <summary>Telas (DataTemplates) dos módulos de origem, do App.axaml de cada um.</summary>
     public static IEnumerable<Avalonia.Application> Apps() => [new Fr.App(), new C.App(), new F.App(), new E.App()];
 
-    /// <summary>Os sete módulos, na ordem do trabalho da transportadora (é a ordem da navegação e de Ctrl+1, Ctrl+2...).</summary>
+    /// <summary>Os oito módulos, na ordem do trabalho da transportadora (é a ordem da navegação e de Ctrl+1, Ctrl+2...).</summary>
     public static IReadOnlyList<ModuloLogistica> Todos() =>
-        [new ModuloFrotaLogistica(), new ModuloTransporte(), new ModuloFaturamento(), new ModuloCompras(), new ModuloFinanceiro(), new ModuloGestao(), new ModuloContabilidade(), new ModuloAdministracao()];
+        [new ModuloFrotaLogistica(), new ModuloTransporte(), new ModuloFaturamento(), new ModuloCompras(), new ModuloFinanceiro(), new ModuloGestao(), new ModuloContabilidade(), new ModuloConfiguracoes()];
 
     public const string NomeSuite = "Vorticis Suite Logística";
 
@@ -42,9 +42,9 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
 
     /// <summary>A tela de acesso mostra só o nome da Suite (o login vale para todos os módulos).</summary>
     public string NomeAcesso => NomeSuite;
-    public string SubtituloAcesso => "Frotas, transporte, faturamento, compras, financeiro, gestão e contabilidade";
+    public string SubtituloAcesso => "Frotas, transporte, faturamento, compras, financeiro, gestão, contabilidade e configurações";
 
-    /// <summary>Integração por API (Configurações › Integração por API).</summary>
+    /// <summary>Integração por API (módulo Configurações › Emissão e integrações › Integração por API).</summary>
     public IReadOnlyList<Vorticis.Infra.Api.RotaApi> RotasApi => Desktop.RotasApi.Todas;
 
     public bool UsaCalendarioObrigacoes => false;
@@ -53,15 +53,14 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
     /// <summary>Os contadores ficam só na aba Contadores de Cadastros › Transportadoras.</summary>
     public bool ContadoresNoMenuCadastros => false;
 
+    /// <summary>Na Suite Logística as configurações ficam centralizadas no módulo Configurações (sem menu Configurações repetido na barra).</summary>
+    bool IModuloDesktop.MenuConfiguracoesNaBarra => false;
+
     /// <summary>Desenho do ícone do módulo (caminho vetorial 24×24, ver <see cref="IconesModulos"/>).</summary>
     public abstract string Icone { get; }
     string? IModuloDesktop.Icone => Icone;
 
-    public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } =
-    [
-        ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal),
-        ItemMenu.Tela("Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", CentralOperacionalViewModel.ChaveTela),
-    ];
+    public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } = [];
 
     /// <summary>Abas de Cadastros › Parâmetros: os parâmetros das áreas do módulo (a aba Contabilidade, quando aplicável, e Menus vêm por último).</summary>
     protected abstract IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros { get; }
@@ -386,14 +385,13 @@ public sealed class ModuloFinanceiro() : ModuloLogistica(Gerencial, Fiscal, Frot
 }
 
 /// <summary>
-/// Gestão: painel do empresário, monitor de notas fiscais e os relatórios de todos os módulos, por categoria (Frotas, Manutenção, Transporte,
-/// Faturamento, Compras, Financeiro e Contabilidade), com os gráficos e o BI.
+/// Gestão: painel com dashboards gráficos e BI, e relatórios de todos os módulos organizados por tipo (Relatórios, Gráficos e BI).
 /// </summary>
 public sealed class ModuloGestao() : ModuloLogistica(Gerencial, Fiscal, Frota, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros => [("Gestão", Gerencial)];
     public override string NomeCurto => "Gestão";
-    public override string Subtitulo => "Painel do empresário, monitores e relatórios de todos os módulos, com BI";
+    public override string Subtitulo => "Dashboards com gráficos, indicadores de BI e relatórios de todos os módulos";
     public override string CorDestaque => "#DB2777";
     public override string CorBarra => "#831843";
     public override string Icone => IconesModulos.Gerencial;
@@ -412,35 +410,46 @@ public sealed class ModuloGestao() : ModuloLogistica(Gerencial, Fiscal, Frota, C
         return ItemMenu.Submenu(titulo, [.. itens]);
     }
 
+    private IReadOnlyList<ItemMenu> SubmenusGraficosPorArea() =>
+        [.. Graficos.Where(g => !EhBi(g)).GroupBy(g => g.Area).Select(a =>
+            ItemMenu.Submenu($"Gráficos – {a.Key}", [.. a.Select(g => ItemMenu.Tela(g.Titulo, g.Tela))]))];
+
+    private IReadOnlyList<ItemMenu> ItensBi() =>
+        [.. Graficos.Where(EhBi).Select(g => ItemMenu.Tela(g.Titulo, g.Tela))];
+
     public override IReadOnlyList<ItemMenu> Menus =>
     [
-        .. De(Gerencial, ItemMenu.Submenu("_Painel", ItemMenu.Tela("Painel do empresário", E.ViewModels.ErpTelas.Painel))),
-        .. De(Gerencial, ItemMenu.Submenu("_Monitores", ItemMenu.Tela("Monitor de notas fiscais", E.ViewModels.ErpTelas.MonitorNotas),
-                                                        ItemMenu.Tela("Monitor de cobranças", E.ViewModels.ErpTelas.MonitorCobrancas))),
+        ItemMenu.Submenu("_Painel",
+        [
+            .. De(Gerencial, ItemMenu.Tela("Painel do empresário", E.ViewModels.ErpTelas.Painel)),
+            .. De(Frota, ItemMenu.Tela("Painel da frota", T.Painel)),
+            ItemMenu.Tela("Dashboard de rentabilidade (BI)", CentralOperacionalViewModel.ChaveTela),
+            ItemMenu.Separador,
+            ItemMenu.Submenu("Dashboards de _BI (gráficos)", [.. ItensBi()]),
+            ItemMenu.Submenu("Dashboards _gráficos por área", [.. SubmenusGraficosPorArea()]),
+        ]),
         ItemMenu.Submenu("_Relatórios",
         [
-            Categoria("_Frotas", De(Frota,
-                ItemMenu.Tela("Painel da frota", T.Painel), ItemMenu.Tela("Resumo gerencial da frota", T.RelResumo),
-                ItemMenu.Tela("Custos por veículo", T.RelCustos), ItemMenu.Tela("Custos por frota", T.RelCustosFrota),
-                ItemMenu.Tela("Consumo de combustível", T.RelConsumo), ItemMenu.Tela("Resultado das viagens", T.RelViagens),
-                ItemMenu.Tela("Diárias por colaborador", T.RelDiariasColaborador), ItemMenu.Tela("Vencimentos e manutenções", T.RelVencimentos))),
-            Categoria("_Manutenção", RelatoriosManutencao()),
-            Categoria("_Transporte", De(Frota,
-                ItemMenu.Tela(TabelasTms.TituloFretesCliente, T.RelFretesCliente), ItemMenu.Tela(TabelasTms.TituloFretesTrecho, T.RelFretesTrecho),
-                ItemMenu.Tela(TabelasTms.TituloPrazoEntrega, T.RelPrazoEntrega), ItemMenu.Tela("Coletas por cliente", T.RelColetasCliente))),
-            Categoria("F_aturamento", RelatoriosFaturamento()),
-            Categoria("C_ompras", RelatoriosCompras()),
-            Categoria("F_inanceiro", De(Gerencial,
-                ItemMenu.Tela("Relatório de contas a receber", Ft.RelDuplicatasReceber), ItemMenu.Tela("Relatório de contas a pagar", Ft.RelDuplicatasPagar),
-                ItemMenu.Tela("Posição por vencimento", Ft.RelPosicaoDuplicatas), ItemMenu.Tela("Relatório de pagamentos", Ft.RelPagamentos))),
-            Categoria("_Contabilidade", De(Contabil,
-                ItemMenu.Tela("Balancete de verificação", C.ViewModels.Telas.Balancete), ItemMenu.Tela("Balanço Patrimonial", C.ViewModels.Telas.Balanco),
-                ItemMenu.Tela("Demonstração do Resultado (DRE)", C.ViewModels.Telas.Dre))),
-            ItemMenu.Separador,
-            // os gráficos de todos os módulos, por área, e os indicadores de BI
-            .. Graficos.Where(g => !EhBi(g)).GroupBy(g => g.Area).Select(a =>
-                ItemMenu.Submenu($"Gráficos – {a.Key}", [.. a.Select(g => ItemMenu.Tela(g.Titulo, g.Tela))])),
-            .. Graficos.Where(EhBi).ToList() is { Count: > 0 } bi ? [ItemMenu.Submenu("_BI – indicadores", [.. bi.Select(g => ItemMenu.Tela(g.Titulo, g.Tela))])] : Array.Empty<ItemMenu>(),
+            ItemMenu.Submenu("_Relatórios por módulo",
+                Categoria("_Frotas", De(Frota,
+                    ItemMenu.Tela("Painel da frota", T.Painel), ItemMenu.Tela("Resumo gerencial da frota", T.RelResumo),
+                    ItemMenu.Tela("Custos por veículo", T.RelCustos), ItemMenu.Tela("Custos por frota", T.RelCustosFrota),
+                    ItemMenu.Tela("Consumo de combustível", T.RelConsumo), ItemMenu.Tela("Resultado das viagens", T.RelViagens),
+                    ItemMenu.Tela("Diárias por colaborador", T.RelDiariasColaborador), ItemMenu.Tela("Vencimentos e manutenções", T.RelVencimentos))),
+                Categoria("_Manutenção", RelatoriosManutencao()),
+                Categoria("_Transporte", De(Frota,
+                    ItemMenu.Tela(TabelasTms.TituloFretesCliente, T.RelFretesCliente), ItemMenu.Tela(TabelasTms.TituloFretesTrecho, T.RelFretesTrecho),
+                    ItemMenu.Tela(TabelasTms.TituloPrazoEntrega, T.RelPrazoEntrega), ItemMenu.Tela("Coletas por cliente", T.RelColetasCliente))),
+                Categoria("F_aturamento", RelatoriosFaturamento()),
+                Categoria("C_ompras", RelatoriosCompras()),
+                Categoria("F_inanceiro", De(Gerencial,
+                    ItemMenu.Tela("Relatório de contas a receber", Ft.RelDuplicatasReceber), ItemMenu.Tela("Relatório de contas a pagar", Ft.RelDuplicatasPagar),
+                    ItemMenu.Tela("Posição por vencimento", Ft.RelPosicaoDuplicatas), ItemMenu.Tela("Relatório de pagamentos", Ft.RelPagamentos))),
+                Categoria("_Contabilidade", De(Contabil,
+                    ItemMenu.Tela("Balancete de verificação", C.ViewModels.Telas.Balancete), ItemMenu.Tela("Balanço Patrimonial", C.ViewModels.Telas.Balanco),
+                    ItemMenu.Tela("Demonstração do Resultado (DRE)", C.ViewModels.Telas.Dre)))),
+            ItemMenu.Submenu("Grá_ficos", [.. SubmenusGraficosPorArea()]),
+            ItemMenu.Submenu("_BI – indicadores", [.. ItensBi()]),
         ]),
     ];
 }
@@ -466,16 +475,16 @@ public sealed class ModuloContabilidade() : ModuloLogistica(Contabil)
 }
 
 /// <summary>
-/// Administração: configurações globais, emissão eletrônica, integrações e amarração contábil/fiscal entre os módulos.
+/// Configurações: configurações globais, emissão eletrônica, integrações, atualização do sistema e amarração contábil/fiscal entre os módulos.
 /// Os cadastros operacionais (clientes, fornecedores, veículos, motoristas, produtos, etc.) continuam dentro de cada módulo.
 /// </summary>
-public sealed class ModuloAdministracao() : ModuloLogistica(Frota, Gerencial, Fiscal, Contabil)
+public sealed class ModuloConfiguracoes() : ModuloLogistica(Frota, Gerencial, Fiscal, Contabil)
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros =>
         [("Frota e transporte", Frota), ("Faturamento e fiscal", Fiscal), ("Gerencial e financeiro", Gerencial), ("Contábil", Contabil)];
 
-    public override string NomeCurto => "Administração";
-    public override string Subtitulo => "Configurações, emissão eletrônica, integrações e amarração entre módulos";
+    public override string NomeCurto => "Configurações";
+    public override string Subtitulo => "Configurações, emissão eletrônica, integrações, atualização e amarração entre módulos";
     public override string CorDestaque => "#475569";
     public override string CorBarra => "#1E293B";
     public override string Icone => IconesModulos.Administracao;
@@ -505,13 +514,16 @@ public sealed class ModuloAdministracao() : ModuloLogistica(Frota, Gerencial, Fi
             ItemMenu.Tela("Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", CentralOperacionalViewModel.ChaveTela),
             ItemMenu.Tela("Integração por API", TelasComuns.Api),
         ]),
-        ItemMenu.Submenu("_Governança",
+        ItemMenu.Submenu("_Sistema",
         [
             ItemMenu.Tela("Usuários", TelasComuns.Usuarios),
             ItemMenu.Tela("Perfis de acesso", TelasComuns.Perfis),
             ItemMenu.Separador,
-            ItemMenu.Tela("Backup", TelasComuns.Backup),
+            ItemMenu.Tela("Conexão com o banco de dados", TelasComuns.Conexao),
+            ItemMenu.Tela("Backup e restauração", TelasComuns.Backup),
             ItemMenu.Tela("Configurações gerais", TelasComuns.ConfiguracoesGerais),
+            ItemMenu.Separador,
+            ItemMenu.Tela("Atualizar sistema", TelasComuns.Atualizacao),
         ]),
         Relatorios(De(Contabil,
             ItemMenu.Tela("Consulta de lançamentos", C.ViewModels.Telas.ConsultaLancamentos),

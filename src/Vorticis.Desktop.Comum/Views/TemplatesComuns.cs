@@ -33,6 +33,7 @@ public sealed class TemplatesComuns : IDataTemplate
         [typeof(ObrigacoesViewModel)] = () => new ObrigacoesView(),
         [typeof(LicencaViewModel)] = () => new LicencaView(),
         [typeof(SobreViewModel)] = () => new SobreView(),
+        [typeof(AtualizacaoViewModel)] = () => new AtualizacaoView(),
         [typeof(ManualViewModel)] = () => new ManualView(),
         [typeof(ParametrosAbasViewModel)] = () => new ParametrosAbasView(),
         [typeof(PreferenciasMenuViewModel)] = () => new PreferenciasMenuView(),

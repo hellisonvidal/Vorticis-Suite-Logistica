@@ -46,6 +46,9 @@ public interface IModuloDesktop
     /// <summary>Itens extras do módulo no menu Configurações (ex.: parâmetros de emissão de NF-e, NFS-e e CT-e).</summary>
     IReadOnlyList<ItemMenu> ItensConfiguracoes => [];
 
+    /// <summary>Mostra o menu Configurações na barra superior. A Suite Logística desliga isso porque possui o módulo dedicado Configurações.</summary>
+    bool MenuConfiguracoesNaBarra => true;
+
     /// <summary>Mostra Clientes e Fornecedores no menu Cadastros (a Folha não usa esses cadastros).</summary>
     bool UsaClientesFornecedores => true;
 
