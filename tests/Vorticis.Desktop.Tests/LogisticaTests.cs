@@ -54,21 +54,44 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             Assert.All(vm.Atalhos.Where(a => a.Chave is not null), a => Assert.Contains(a.Chave!, Chaves(vm).Append(TelasComuns.ManualContextual)));
         }
         static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(vm.Modulo.MenuCadastrosNaBarra ? 1 : 0).SkipLast(1).Select(Sem)];
-        Assert.Equal(["Operação", "Manutenção", "Monitores", "Relatórios"], Menus(todos[0]));
-        Assert.Equal(["Operação", "Coletas", "Relatórios"], Menus(todos[1]));
+        Assert.Equal(["Operação", "Manutenção", "Monitores", "Integrações", "Relatórios"], Menus(todos[0]));
+        Assert.Equal(["Operação", "Coletas", "Integrações", "Relatórios"], Menus(todos[1]));
         Assert.Equal(["Agenda de coletas", "Ordens de coleta"], todos[1].Menus.Single(m => Sem(m) == "Coletas").Filhos!.Select(i => i.Titulo));
         Assert.Equal((new DateOnly(2026, 12, 28), new DateOnly(2027, 1, 3)),
                      Vorticis.Frota.Desktop.ViewModels.AgendaColetasViewModel.CalcularIntervalo(new DateOnly(2026, 12, 30), semana: true));
         Assert.Equal((new DateOnly(2026, 12, 30), new DateOnly(2026, 12, 30)),
                      Vorticis.Frota.Desktop.ViewModels.AgendaColetasViewModel.CalcularIntervalo(new DateOnly(2026, 12, 30), semana: false));
-        Assert.Equal(["Faturamento", "Relatórios"], Menus(todos[2]));
-        Assert.Equal(["Compras", "Utilitários", "Financeiro", "Relatórios"], Menus(todos[3]));
-        Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
-        Assert.Equal(["Painel", "Relatórios"], Menus(todos[5]));
+        Assert.Equal(["Faturamento", "Integrações", "Relatórios"], Menus(todos[2]));
+        Assert.Equal(["Compras", "Utilitários", "Financeiro", "Integrações", "Relatórios"], Menus(todos[3]));
+        Assert.Equal(["Contas", "Imobilizado", "Monitores", "Integrações", "Relatórios"], Menus(todos[4]));
+        Assert.Equal(["Painel", "Integrações", "Relatórios"], Menus(todos[5]));
         Assert.Contains("Lançamentos", Menus(todos[6]));
+        Assert.Contains("Integrações", Menus(todos[6]));
+        Assert.All(todos.Take(7), vm =>
+        {
+            var integ = vm.Menus.Single(m => Sem(m) == "Integrações");
+            Assert.Contains(integ.Filhos!, i => i.Chave == LayoutsImportacaoViewModel.ChaveTela);
+            var layoutVm = Assert.IsType<LayoutsImportacaoViewModel>(vm.ViewModelDaTela(LayoutsImportacaoViewModel.ChaveTela));
+            Assert.Equal(vm.Modulo.NomeCurto, layoutVm.ModuloSelecionado);
+            Assert.NotEmpty(layoutVm.DestinosDoModulo);
+            Assert.NotEmpty(layoutVm.Colunas);
+        });
         Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Sistema", "Relatórios"], Menus(todos[7]));
+        Assert.DoesNotContain(todos[7].Menus, m => Sem(m) == "Integrações");
         Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Relatórios").Filhos!, i => i.Chave == RelatoriosCustomizadosViewModel.ChaveTela);
         Assert.Empty(todos[7].Modulo.ItensCadastros);   // cadastros ficam dentro dos módulos operacionais
+        // exportação do layout customizado (.xlsx e .csv) e releitura com mapeamento pelas colunas renomeadas
+        var vmFrotas = Assert.IsType<LayoutsImportacaoViewModel>(todos[0].ViewModelDaTela(LayoutsImportacaoViewModel.ChaveTela));
+        vmFrotas.Colunas[0].NomeColunaPlanilha = "PLACA_CUSTOM";
+        var titulos = vmFrotas.Colunas.Where(c => c.Incluir).Select(c => c.NomeColunaPlanilha).ToList();
+        var exemplos = vmFrotas.Colunas.Where(c => c.Incluir).Select(c => c.ValorExemplo).ToList();
+        var xlsx = LayoutsImportacaoViewModel.GerarExcel(titulos, exemplos, incluirExemplo: true);
+        var lidaXlsx = Vorticis.Infra.Importacao.LeitorPlanilha.Ler(xlsx, ".xlsx");
+        Assert.True(lidaXlsx.Sucesso);
+        var mapa = vmFrotas.ConstruirMapaParaTabela(lidaXlsx.Valor!);
+        Assert.Equal("PLACA_CUSTOM", mapa[vmFrotas.Colunas[0].Chave]);
+        var csv = LayoutsImportacaoViewModel.GerarCsv(titulos, exemplos, ";", incluirExemplo: true);
+        Assert.True(Vorticis.Infra.Importacao.LeitorPlanilha.Ler(csv, ".csv").Sucesso);
         // a Manutenção virou menu do Frotas, com as ordens, a autorização e os cadastros de planos e de peças
         Assert.Equal(["Ordens de serviço", "Autorização de serviços", "-", "Planos de manutenção", "Peças e serviços"],
                      todos[0].Menus.Single(m => Sem(m) == "Manutenção").Filhos!.Select(i => i.Titulo));
@@ -139,7 +162,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         static IEnumerable<ItemMenu> Trabalho(MainViewModel vm) => Folhas([.. vm.Modulo.ItensCadastros, .. vm.Modulo.Menus.Where(m => Sem(m) is not ("Contabilidade" or "Relatórios"))]);
         var doModulo = todos.Where(vm => vm.Modulo.NomeCurto is not ("Gestão" or "Contabilidade" or "Configurações"))
                             .SelectMany(vm => Trabalho(vm).Where(x => x.Chave is { } c && c is not (TelasComuns.FormasPagamento or Fiscal.Desktop.ViewModels.Telas.Produtos
-                                                                                                    or Fiscal.Desktop.ViewModels.Telas.RegrasFiscais))
+                                                                                                    or Fiscal.Desktop.ViewModels.Telas.RegrasFiscais or LayoutsImportacaoViewModel.ChaveTela))
                                                           .Select(x => (Modulo: vm.Modulo.NomeCurto, Chave: x.Chave!)).Distinct()).ToList();
         Assert.Empty(doModulo.GroupBy(x => x.Chave).Where(g => g.Count() > 1).Select(g => $"{g.Key}: {string.Join(", ", g.Select(x => x.Modulo))}"));
         // a NFS-e e a NF-e têm tanto a digitação/consulta quanto a emissão direta

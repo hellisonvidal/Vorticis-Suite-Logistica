@@ -98,6 +98,10 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         catalogo.Instancia("RelatoriosCustomizadosLogistica", m => new RelatoriosCustomizadosViewModel(m),
                 aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(RelatoriosCustomizadosViewModel.ChaveTela, "Configurações › Relatórios › Relatórios customizados por módulo", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        var moduloAtual = NomeCurto;
+        catalogo.Instancia("LayoutsImportacaoLogistica", m => new LayoutsImportacaoViewModel(m, moduloAtual),
+                aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(LayoutsImportacaoViewModel.ChaveTela, "Integrações › Layouts de importação de planilhas", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 
     /// <summary>Áreas dos gráficos deste módulo (Relatórios › Gráficos e Relatórios › BI); vazio = sem gráficos; null = todas (Gestão).</summary>
@@ -199,6 +203,10 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
     protected IReadOnlyList<ItemMenu> RelatoriosContasPagar() => De(Gerencial,
         ItemMenu.Tela("Relatório de contas a pagar", Ft.RelDuplicatasPagar),
         ItemMenu.Tela("Relatório de pagamentos", Ft.RelPagamentos));
+
+    /// <summary>Menu Integrações dos módulos operacionais (exceto Configurações), para criar, exportar e usar layouts de planilhas.</summary>
+    protected static ItemMenu MenuIntegracoes() => ItemMenu.Submenu("_Integrações",
+        ItemMenu.Tela("Layouts de importação de planilhas", LayoutsImportacaoViewModel.ChaveTela));
 }
 
 /// <summary>Frotas: transportadoras, veículos, motoristas, abastecimentos, viagens, diárias, pedágio, manutenção e multas.</summary>
@@ -236,6 +244,7 @@ public sealed class ModuloFrotaLogistica() : ModuloLogistica(Frota, Contabil)
                 ItemMenu.Tela("Planos de manutenção", T.Planos),
                 ItemMenu.Tela("Peças e serviços", T.Itens)),
             ItemMenu.Submenu("M_onitores", ItemMenu.Tela("Monitor de multas de trânsito", T.Multas))),
+        MenuIntegracoes(),
         Relatorios(De(Frota,
             ItemMenu.Tela("Painel da frota", T.Painel),
             ItemMenu.Tela("Resumo gerencial da frota", T.RelResumo),
@@ -284,6 +293,7 @@ public sealed class ModuloTransporte() : ModuloLogistica(Frota, Contabil)
             ItemMenu.Submenu("_Coletas",
                 ItemMenu.Tela("Agenda de coletas", T.AgendaColetas),
                 ItemMenu.Tela("Ordens de coleta", T.Coletas))),
+        MenuIntegracoes(),
         Relatorios(De(Frota,
             ItemMenu.Tela(TabelasTms.TituloFretesCliente, T.RelFretesCliente),
             ItemMenu.Tela(TabelasTms.TituloFretesTrecho, T.RelFretesTrecho),
@@ -312,6 +322,7 @@ public sealed class ModuloFaturamento() : ModuloLogistica(Frota, Gerencial, Fisc
     public override IReadOnlyList<ItemMenu> Menus =>
     [
         ItemMenu.Submenu("_Faturamento", [.. FuncoesFaturamento()]),
+        MenuIntegracoes(),
         Relatorios(RelatoriosFaturamento()),
     ];
 }
@@ -346,6 +357,7 @@ public sealed class ModuloCompras() : ModuloLogistica(Gerencial, Fiscal, Frota, 
             ItemMenu.Tela("Manutenção em lote de notas fiscais (zerar bases e tributos)", Ft.ManutencaoNotasLote))),
         // o financeiro das compras: as contas a pagar aos fornecedores (as baixas e a conciliação seguem no Financeiro)
         .. De(Gerencial, ItemMenu.Submenu("F_inanceiro", ItemMenu.Tela("Contas a pagar", Ft.ContasPagar))),
+        MenuIntegracoes(),
         Relatorios(RelatoriosCompras(), RelatoriosContasPagar()),
     ];
 }
@@ -383,6 +395,7 @@ public sealed class ModuloFinanceiro() : ModuloLogistica(Gerencial, Fiscal, Frot
                   ItemMenu.Tela("Cálculo e lançamento da depreciação", C.ViewModels.Telas.Depreciacao)),
         ]),
         .. De(Gerencial, ItemMenu.Submenu("_Monitores", ItemMenu.Tela("Monitor de cobranças", E.ViewModels.ErpTelas.MonitorCobrancas))),
+        MenuIntegracoes(),
         Relatorios(De(Gerencial,
             ItemMenu.Tela("Relatório de contas a receber", Ft.RelDuplicatasReceber),
             ItemMenu.Tela("Posição por vencimento", Ft.RelPosicaoDuplicatas),
@@ -435,6 +448,7 @@ public sealed class ModuloGestao() : ModuloLogistica(Gerencial, Fiscal, Frota, C
             ItemMenu.Submenu("Dashboards de _BI (gráficos)", [.. ItensBi()]),
             ItemMenu.Submenu("Dashboards _gráficos por área", [.. SubmenusGraficosPorArea()]),
         ]),
+        MenuIntegracoes(),
         ItemMenu.Submenu("_Relatórios",
         [
             ItemMenu.Submenu("_Relatórios por módulo",
@@ -474,11 +488,14 @@ public sealed class ModuloContabilidade() : ModuloLogistica(Contabil)
 
     public override IReadOnlyList<ItemMenu> ItensCadastros => DaParte(Contabil, Contabil.ItensCadastros);
 
-    /// <summary>Os menus do Contábil, com os gráficos no fim de Relatórios.</summary>
+    /// <summary>Os menus do Contábil, com os layouts de importação em Integrações e os gráficos no fim de Relatórios.</summary>
     public override IReadOnlyList<ItemMenu> Menus =>
-        [.. DaParte(Contabil, Contabil.Menus).Select(m => m.Titulo.Replace("_", "") == "Relatórios" && Graficos.Count > 0
-            ? m with { Filhos = [.. m.Filhos!, .. SubmenusGraficos()] }
-            : m)];
+        [.. DaParte(Contabil, Contabil.Menus).Select(m => m.Titulo.Replace("_", "") switch
+        {
+            "Integrações" => m with { Filhos = [.. m.Filhos!, ItemMenu.Separador, ItemMenu.Tela("Layouts de importação de planilhas", LayoutsImportacaoViewModel.ChaveTela)] },
+            "Relatórios" when Graficos.Count > 0 => m with { Filhos = [.. m.Filhos!, .. SubmenusGraficos()] },
+            _ => m,
+        })];
 }
 
 /// <summary>

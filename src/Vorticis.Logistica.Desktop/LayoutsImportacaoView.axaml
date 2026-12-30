@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Vorticis.Desktop.Comum.Views"
+             xmlns:l="using:Vorticis.Logistica.Desktop"
+             x:Class="Vorticis.Logistica.Desktop.LayoutsImportacaoView"
+             x:DataType="l:LayoutsImportacaoViewModel">
+  <Grid ColumnDefinitions="260,12,*" RowDefinitions="Auto,*,Auto" Margin="10" RowSpacing="8">
+    <TextBlock Grid.ColumnSpan="3" Classes="titulo" Text="Integrações – Layouts de importação de planilhas" />
+
+    <!-- Esquerda: Layouts salvos -->
+    <Border Grid.Row="1" Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+          <TextBlock Text="Layouts salvos do módulo" FontWeight="SemiBold" FontSize="13" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Content="Novo" Command="{Binding NovoLayoutCommand}" />
+            <Button Content="Excluir" Command="{Binding ExcluirLayoutCommand}" />
+          </StackPanel>
+        </StackPanel>
+        <ListBox ItemsSource="{Binding LayoutsSalvos}" SelectedItem="{Binding LayoutSelecionado}" />
+      </DockPanel>
+    </Border>
+
+    <!-- Direita: Definição do layout, variáveis sugeridas, exportação e importação -->
+    <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+      <!-- Cabeçalho do layout e ações de exportação -->
+      <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10">
+        <StackPanel Spacing="8">
+          <WrapPanel Orientation="Horizontal">
+            <StackPanel Margin="0,0,10,4">
+              <TextBlock Text="Módulo" FontSize="11" Foreground="#475569" />
+              <ComboBox ItemsSource="{x:Static l:LayoutsImportacaoViewModel.ModulosDisponiveis}"
+                        SelectedItem="{Binding ModuloSelecionado}" Width="145" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,4">
+              <TextBlock Text="Destino (variáveis sugeridas)" FontSize="11" Foreground="#475569" />
+              <ComboBox ItemsSource="{Binding DestinosDoModulo}" SelectedItem="{Binding DestinoSelecionado}" Width="220">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="l:DestinoImportacaoModulo">
+                    <TextBlock Text="{Binding Nome}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <StackPanel Margin="0,0,10,4">
+              <TextBlock Text="Nome do layout" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding NomeLayout}" Width="220" Watermark="Ex.: Planilha padrão de veículos" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,4">
+              <TextBlock Text="Descrição (opcional)" FontSize="11" Foreground="#475569" />
+              <TextBox Text="{Binding DescricaoLayout}" Width="200" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="Separador CSV" FontSize="11" Foreground="#475569" />
+              <ComboBox ItemsSource="{x:Static l:LayoutsImportacaoViewModel.SeparadoresCsv}"
+                        SelectedItem="{Binding SeparadorSelecionado}" Width="70" />
+            </StackPanel>
+          </WrapPanel>
+
+          <WrapPanel Orientation="Horizontal">
+            <CheckBox Content="Incluir linha de exemplo ao exportar" IsChecked="{Binding IncluirLinhaExemplo}"
+                      VerticalAlignment="Center" Margin="0,0,12,4" />
+            <Button Content="Salvar layout" Classes="accent" Command="{Binding SalvarLayoutCommand}" Margin="0,0,6,4" />
+            <Button Content="Exportar modelo Excel (.xlsx)" Command="{Binding ExportarExcelCommand}" Margin="0,0,6,4" />
+            <Button Content="Exportar modelo CSV (.csv)" Command="{Binding ExportarCsvCommand}" Margin="0,0,0,4" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Grade de variáveis sugeridas / colunas do layout -->
+      <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8">
+        <DockPanel>
+          <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Variáveis sugeridas pelo sistema (marque, renomeie ou reordene as colunas):"
+                       FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,4" />
+            <Button Content="▲ Subir" Command="{Binding SubirColunaCommand}" Margin="0,0,4,4" />
+            <Button Content="▼ Descer" Command="{Binding DescerColunaCommand}" Margin="0,0,8,4" />
+            <Button Content="Restaurar sugeridas" Command="{Binding RestaurarSugestaoCommand}" Margin="0,0,10,4" />
+            <TextBox Text="{Binding NovaColunaNome}" Width="170" Watermark="Coluna extra opcional..." Margin="0,0,4,4" />
+            <Button Content="+ Coluna" Command="{Binding AdicionarColunaPersonalizadaCommand}" Margin="0,0,0,4" />
+          </WrapPanel>
+
+          <DataGrid ItemsSource="{Binding Colunas}" SelectedItem="{Binding ColunaSelecionada}"
+                    AutoGenerateColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+              <DataGridCheckBoxColumn Header="Usar" Binding="{Binding Incluir}" Width="65" />
+              <DataGridTextColumn Header="Variável do sistema" Binding="{Binding VariavelExibicao}" IsReadOnly="True" Width="210" />
+              <DataGridTextColumn Header="Nome da coluna na planilha" Binding="{Binding NomeColunaPlanilha}" Width="*" />
+              <DataGridTextColumn Header="Valor de exemplo" Binding="{Binding ValorExemplo}" Width="210" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </Border>
+
+      <!-- Importar planilha preenchida com o layout -->
+      <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10">
+        <StackPanel Spacing="6">
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Text="Importar dados usando este layout:" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,4" />
+            <Button Content="Escolher planilha (.xlsx / .csv)..." Click="EscolherPlanilha" Margin="0,0,8,4" />
+            <Button Content="Importar dados" Classes="accent" Command="{Binding ImportarPlanilhaCommand}"
+                    IsEnabled="{Binding PodeImportarDados}" Margin="0,0,10,4" />
+            <TextBlock Text="{Binding ResumoImportacao}" FontSize="12" Foreground="#334155" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </WrapPanel>
+          <ListBox ItemsSource="{Binding PreviaImportacao}" MaxHeight="95" IsVisible="{Binding PreviaImportacao.Count}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <c:MensagensView Grid.Row="2" Grid.ColumnSpan="3" />
+  </Grid>
+</UserControl>
