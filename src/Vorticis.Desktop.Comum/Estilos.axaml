@@ -70,10 +70,7 @@
   <Style Selector="DataGridCell, DataGridColumnHeader">
     <Setter Property="FontSize" Value="12.5" />
   </Style>
-  <!-- Cabeçalho com dica (nome completo da coluna); colunas numéricas (classe "num") alinhadas à direita -->
-  <Style Selector="DataGridColumnHeader">
-    <Setter Property="ToolTip.Tip" Value="{Binding $self.Content}" />
-  </Style>
+  <!-- Cabeçalho com dica (nome completo da coluna, sempre texto para não reparentar TextBlock no ToolTip); colunas numéricas (classe "num") alinhadas à direita -->
   <Style Selector="DataGridColumnHeader TextBlock">
     <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
   </Style>

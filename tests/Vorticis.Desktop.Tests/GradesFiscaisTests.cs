@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Vorticis.Application.Relatorios;
 using Vorticis.Fiscal.Desktop.ViewModels;
 using Vorticis.Fiscal.Desktop.Views;
@@ -110,6 +111,8 @@ public class GradesFiscaisTests(SessaoHeadless headless)
             var g = exibida.GetLogicalDescendants().OfType<DataGrid>().Single();
             Assert.Contains("num", g.Columns[1].CellStyleClasses);
             Assert.True(g.Columns[1].ActualWidth + 0.5 >= GradesFiscais.LarguraMinima("Valor total do documento", g.FontSize), $"{g.Columns[1].ActualWidth} / {g.Columns[1].Width} / {g.Columns[1].MinWidth} / {g.FontSize}");
+            foreach (var cabecalho in g.GetVisualDescendants().OfType<DataGridColumnHeader>())
+                Assert.False(ToolTip.GetTip(cabecalho) is Control, "ToolTip do cabeçalho não pode apontar para um Control já montado na árvore visual.");
             jt.Close();
             await Task.CompletedTask;
             return true;

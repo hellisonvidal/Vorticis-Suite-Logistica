@@ -283,7 +283,10 @@ public static class TabelasFiscais
         var quem = operacao == TipoOperacao.Saida ? "Cliente" : "Fornecedor";
         var titulo = operacao == TipoOperacao.Saida ? "Resumo de vendas" : "Resumo de compras";
 
-        var colunasValores = new List<ColunaRelatorio> { new("Notas", TipoColuna.Inteiro), new("Valor total", TipoColuna.Valor) };
+        var exibirQtdeNotas = agrupamento is 1 or 2;
+        var colunasValores = new List<ColunaRelatorio>();
+        if (exibirQtdeNotas) colunasValores.Add(new("Notas", TipoColuna.Inteiro));
+        colunasValores.Add(new("Valor total", TipoColuna.Valor));
         if (op.ExibirBaseCalculo) colunasValores.Add(new("BC ICMS", TipoColuna.Valor));
         if (op.ExibirIcms) colunasValores.Add(new("ICMS", TipoColuna.Valor));
         if (op.ExibirIpi) colunasValores.Add(new("IPI", TipoColuna.Valor));
@@ -292,7 +295,9 @@ public static class TabelasFiscais
 
         LinhaRelatorio MontarLinha(bool total, object?[] chavesLinha, IReadOnlyCollection<DocumentoFiscal> ds)
         {
-            var celulas = new List<object?>(chavesLinha) { ds.Count, ds.Sum(d => d.Totais.Total) };
+            var celulas = new List<object?>(chavesLinha);
+            if (exibirQtdeNotas) celulas.Add(ds.Count);
+            celulas.Add(ds.Sum(d => d.Totais.Total));
             if (op.ExibirBaseCalculo) celulas.Add(ds.Sum(d => d.Totais.BcIcms));
             if (op.ExibirIcms) celulas.Add(ds.Sum(d => d.Totais.Icms));
             if (op.ExibirIpi) celulas.Add(ds.Sum(d => d.Totais.Ipi));
@@ -320,9 +325,9 @@ public static class TabelasFiscais
                                 .Select(g => MontarLinha(false, [g.Key.ToString("MM/yyyy")], g.ToList())).ToList();
                 break;
             default:
-                chaves = [new("Data", TipoColuna.Data), new("Nota", LarguraCm: 2.4), new(quem)];
-                chaveTotal = ["TOTAL", "", ""];
-                linhas = validas.Select(d => MontarLinha(false, [d.DataLivro, $"{d.Modelo.Codigo()} {d.Numero}", d.NomeParticipante ?? ""], [d])).ToList();
+                chaves = [new("Data", TipoColuna.Data), new("Nota", LarguraCm: 2.2), new("Série", LarguraCm: 1.4), new(quem)];
+                chaveTotal = ["TOTAL", "", "", ""];
+                linhas = validas.Select(d => MontarLinha(false, [d.DataLivro, d.Numero, d.Serie, d.NomeParticipante ?? ""], [d])).ToList();
                 break;
         }
         linhas.Add(MontarLinha(true, chaveTotal, validas));

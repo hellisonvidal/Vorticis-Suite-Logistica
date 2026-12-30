@@ -95,12 +95,17 @@ public class DuplicatasRegrasTests
         ];
         var porNota = TabelasFiscais.ResumoNotas(docs, TipoOperacao.Saida, 0);
         Assert.Equal("Resumo de vendas", porNota.Titulo);
+        Assert.Equal(["Data", "Nota", "Série", "Cliente", "Valor total", "ICMS", "IPI", "PIS+COFINS", "ISS"], porNota.Colunas.Select(c => c.Titulo));
+        Assert.Equal(("1", "1"), (porNota.Linhas[0].Valores[1], porNota.Linhas[0].Valores[2]));
         Assert.Equal(3, porNota.Linhas.Count);                       // 2 notas + total (cancelada e entrada ficam de fora)
         Assert.Equal(150m, porNota.Linhas[^1].Valores[4]);
         Assert.Equal(18m, porNota.Linhas[^1].Valores[5]);
         Assert.Equal(2, TabelasFiscais.ResumoNotas(docs, TipoOperacao.Saida, 1).Linhas.Count);   // um cliente + total
         Assert.Equal(3, TabelasFiscais.ResumoNotas(docs, TipoOperacao.Saida, 2).Linhas.Count);   // março, abril + total
-        Assert.Equal(70m, TabelasFiscais.ResumoNotas(docs, TipoOperacao.Entrada, 0).Linhas[^1].Valores[4]);
+        var comprasPorNota = TabelasFiscais.ResumoNotas(docs, TipoOperacao.Entrada, 0);
+        Assert.DoesNotContain(comprasPorNota.Colunas, c => c.Titulo == "Notas");
+        Assert.Contains(comprasPorNota.Colunas, c => c.Titulo == "Série");
+        Assert.Equal(70m, comprasPorNota.Linhas[^1].Valores[4]);
         Assert.All(porNota.Linhas, l => Assert.Equal(porNota.Colunas.Count, l.Valores.Count));
     }
 
