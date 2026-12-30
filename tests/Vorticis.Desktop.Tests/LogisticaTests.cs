@@ -374,6 +374,9 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             janela.Show();
             Dispatcher.UIThread.RunJobs();
             janela.UpdateLayout();
+            var grade = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(janela).OfType<DataGrid>().Single();
+            Assert.True(grade.CanUserReorderColumns);
+            Assert.True(grade.CanUserResizeColumns);
             var quadro = janela.CaptureRenderedFrame();
             Assert.NotNull(quadro);
             if (!string.IsNullOrWhiteSpace(pasta))
