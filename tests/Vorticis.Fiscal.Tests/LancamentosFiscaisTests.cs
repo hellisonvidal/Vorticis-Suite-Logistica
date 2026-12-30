@@ -454,7 +454,7 @@ public class LancamentosNotasTests(BancoDeTeste db) : IClassFixture<BancoDeTeste
         vm.Numero = "55";
         vm.Emissao = vm.DataLivro = new DateTime(2026, 3, 10);
         vm.Participante = Vorticis.Domain.Cadastros.Cnpj.Formatar(pub);   // ao completar o CNPJ, a busca é automática
-        await Aguardar(() => vm.TemNovoParticipante || vm.Erros.Count > 0, ct);
+        await Aguardar(() => (vm.TemNovoParticipante && vm.ParticipanteInfo != "Buscando...") || vm.Erros.Count > 0, ct);
         Assert.True(vm.TemNovoParticipante, string.Join("; ", vm.Erros) + vm.ParticipanteInfo);
         Assert.Equal(("Fornecedor Público SA", "SP", "São Paulo", "123456789012"), (vm.NovoNome, vm.NovoUf, vm.NovoMunicipio, vm.NovoIe));
         Assert.Contains("será cadastrado ao gravar a nota", vm.ParticipanteInfo);
