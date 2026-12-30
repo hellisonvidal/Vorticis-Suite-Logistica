@@ -206,7 +206,7 @@ O valor lançado é o do pagamento (o adiantamento ou, sem adiantamento, o total
 
 **Onde fica:** *Operação › Coletas › Ordens de coleta* (no Vorticis Suite Logística: módulo **Transporte**, *Coletas › Ordens de coleta*).
 
-1. **Nova ordem**: informe a **data e hora** agendadas, o **remetente** e o **destinatário** (clientes ou fornecedores já cadastrados), o **endereço de coleta**, a **mercadoria**, os **volumes**, o **peso** e o **valor**. Escolha o veículo, o motorista e a rota, se já souber. O número é sequencial.
+1. **Nova ordem**: informe a **data e hora** agendadas, a **nota fiscal** (número ou chave, quando já disponível), o **remetente** e o **destinatário** (clientes ou fornecedores já cadastrados), o **endereço de coleta**, a **mercadoria**, os **volumes**, o **peso** e o **valor**. Escolha o veículo, o motorista e a rota, se já souber. O número é sequencial.
 2. **Gravar**. A coleta fica **Agendada**.
 3. Para acompanhar, mude a **situação** e grave: **Em coleta** quando o motorista sair, **Coletada** quando recolher a mercadoria. **Cancelada** vale para coletas agendadas ou em andamento. Coleta coletada ou cancelada não pode mais ser alterada.
 4. **Imprimir ordem (PDF)** gera a ordem de coleta para entregar ao motorista, com campos de assinatura.
@@ -222,7 +222,7 @@ As coletas também alimentam o TMS: no conhecimento de transporte, escolha a ord
 
 - Use o **calendário** à esquerda e os botões **Dia**, **Semana**, **Hoje**, **◀** e **▶** para navegar entre períodos.
 - O painel **Resumo do período** mostra o total de coletas (agendadas, em coleta, coletadas e canceladas) e o peso total em kg.
-- Selecione uma coleta na grade cronológica para **Iniciar coleta**, **Concluir coleta**, **Cancelar**, **Reagendar** (alterando data e hora) ou **Imprimir PDF**. Use **Nova / editar ordem de coleta** para abrir o cadastro completo.
+- Selecione uma coleta na grade cronológica para **Iniciar coleta**, **Concluir coleta**, **Cancelar**, informar ou atualizar a **Nota fiscal** (**Salvar NF**), **Reagendar** (alterando data e hora) ou **Imprimir PDF**. Use **Nova / editar ordem de coleta** para abrir o cadastro completo.
 
 ## Pedágio
 

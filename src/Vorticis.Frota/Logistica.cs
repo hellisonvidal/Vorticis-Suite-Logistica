@@ -36,7 +36,8 @@ public sealed record ResultadoPagamentoDiaria(long DuplicataId, decimal Valor, b
 
 public sealed record Coleta(long Id, int Numero, DateTime AgendadaEm, long? RemetenteId, long? DestinatarioId, string EnderecoColeta, string? Mercadoria, int Volumes,
                             decimal PesoKg, decimal ValorMercadoria, long? VeiculoId, long? MotoristaId, long? RotaId, string Situacao, string? Observacao,
-                            string? Remetente = null, string? Destinatario = null, string? Placa = null, string? MotoristaNome = null, string? RotaNome = null);
+                            string? Remetente = null, string? Destinatario = null, string? Placa = null, string? MotoristaNome = null, string? RotaNome = null,
+                            string? NotaFiscal = null);
 
 public sealed record ParticipanteResumo(long Id, string Codigo, string Nome, string? Documento = null)
 {

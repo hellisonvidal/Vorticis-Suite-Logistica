@@ -68,31 +68,39 @@
       <DataGrid Grid.Row="0" ItemsSource="{Binding Itens}" SelectedItem="{Binding Selecionada}"
                 IsReadOnly="True" AutoGenerateColumns="False" CanUserResizeColumns="True">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Data/Hora" Binding="{ReflectionBinding DataHora}" Width="98" />
-          <DataGridTextColumn Header="Nº" Binding="{ReflectionBinding Numero}" Width="52" />
-          <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="88" />
-          <DataGridTextColumn Header="Remetente" Binding="{ReflectionBinding Remetente}" Width="135" />
-          <DataGridTextColumn Header="Destinatário" Binding="{ReflectionBinding Destinatario}" Width="135" />
-          <DataGridTextColumn Header="Endereço de coleta" Binding="{ReflectionBinding Endereco}" Width="210" />
-          <DataGridTextColumn Header="Carga" Binding="{ReflectionBinding VolumesPeso}" Width="130" />
+          <DataGridTextColumn Header="Data/Hora" Binding="{ReflectionBinding DataHora}" Width="96" />
+          <DataGridTextColumn Header="Nº" Binding="{ReflectionBinding Numero}" Width="50" />
+          <DataGridTextColumn Header="Nota fiscal" Binding="{ReflectionBinding NotaFiscal}" Width="105" />
+          <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="86" />
+          <DataGridTextColumn Header="Remetente" Binding="{ReflectionBinding Remetente}" Width="130" />
+          <DataGridTextColumn Header="Destinatário" Binding="{ReflectionBinding Destinatario}" Width="130" />
+          <DataGridTextColumn Header="Endereço de coleta" Binding="{ReflectionBinding Endereco}" Width="195" />
+          <DataGridTextColumn Header="Carga" Binding="{ReflectionBinding VolumesPeso}" Width="125" />
           <DataGridTextColumn Header="Motorista" Binding="{ReflectionBinding Motorista}" Width="105" />
           <DataGridTextColumn Header="Placa" Binding="{ReflectionBinding Placa}" Width="80" />
-          <DataGridTextColumn Header="Rota" Binding="{ReflectionBinding Rota}" Width="115" />
+          <DataGridTextColumn Header="Rota" Binding="{ReflectionBinding Rota}" Width="110" />
         </DataGrid.Columns>
       </DataGrid>
 
       <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10" IsEnabled="{Binding PodeEditar}">
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="Coleta selecionada:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4" />
-          <Button Content="Iniciar coleta" Command="{Binding IniciarColetaCommand}" Margin="0,0,6,4" />
-          <Button Content="Concluir coleta" Classes="accent" Command="{Binding ConcluirColetaCommand}" Margin="0,0,6,4" />
-          <Button Content="Cancelar" Command="{Binding CancelarColetaCommand}" Margin="0,0,6,4" />
-          <Button Content="Imprimir PDF" Command="{Binding ImprimirOrdemCommand}" Margin="0,0,16,4" />
-          <TextBlock Text="Reagendar:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
-          <CalendarDatePicker SelectedDate="{Binding NovaData}" Width="135" Margin="0,0,6,4" />
-          <TextBox Text="{Binding NovaHora}" Width="68" Watermark="08:00" Margin="0,0,6,4" />
-          <Button Content="Salvar horário" Command="{Binding ReagendarCommand}" Margin="0,0,0,4" />
-        </WrapPanel>
+        <StackPanel Spacing="8">
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Coleta selecionada:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4" />
+            <Button Content="Iniciar coleta" Command="{Binding IniciarColetaCommand}" Margin="0,0,6,4" />
+            <Button Content="Concluir coleta" Classes="accent" Command="{Binding ConcluirColetaCommand}" Margin="0,0,6,4" />
+            <Button Content="Cancelar" Command="{Binding CancelarColetaCommand}" Margin="0,0,6,4" />
+            <Button Content="Imprimir PDF" Command="{Binding ImprimirOrdemCommand}" Margin="0,0,16,4" />
+            <TextBlock Text="Nota fiscal:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+            <TextBox Text="{Binding NotaFiscal}" Width="150" Watermark="Nº ou chave da NF" Margin="0,0,6,4" />
+            <Button Content="Salvar NF" Command="{Binding SalvarNotaFiscalCommand}" Margin="0,0,0,4" />
+          </WrapPanel>
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Reagendar coleta:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <CalendarDatePicker SelectedDate="{Binding NovaData}" Width="135" Margin="0,0,6,0" />
+            <TextBox Text="{Binding NovaHora}" Width="68" Watermark="08:00" Margin="0,0,6,0" />
+            <Button Content="Salvar horário" Command="{Binding ReagendarCommand}" />
+          </WrapPanel>
+        </StackPanel>
       </Border>
     </Grid>
 

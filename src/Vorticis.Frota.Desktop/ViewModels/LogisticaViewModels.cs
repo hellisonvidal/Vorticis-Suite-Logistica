@@ -496,6 +496,7 @@ public partial class DiariasViewModel(IContexto contexto) : FrotaBase(contexto, 
 public sealed record ColetaLinha(Coleta C)
 {
     public int Numero => C.Numero;
+    public string NotaFiscal => C.NotaFiscal ?? "";
     public string Agendada => C.AgendadaEm.ToString("dd/MM/yyyy HH:mm");
     public string Remetente => C.Remetente ?? "";
     public string Destinatario => C.Destinatario ?? "";
@@ -522,6 +523,7 @@ public partial class ColetasViewModel(IContexto contexto) : FrotaBase(contexto, 
     [ObservableProperty] private ColetaLinha? _selecionada;
     [ObservableProperty] private DateTime? _dia = DateTime.Today;
     [ObservableProperty] private string _hora = "08:00";
+    [ObservableProperty] private string _notaFiscal = "";
     [ObservableProperty] private Opcao? _remetente;
     [ObservableProperty] private Opcao? _destinatario;
     [ObservableProperty] private string _endereco = "";
@@ -543,7 +545,7 @@ public partial class ColetasViewModel(IContexto contexto) : FrotaBase(contexto, 
     partial void OnSelecionadaChanged(ColetaLinha? value)
     {
         if (value?.C is not { } c) return;
-        (Dia, Hora) = (c.AgendadaEm.Date, c.AgendadaEm.ToString("HH:mm"));
+        (Dia, Hora, NotaFiscal) = (c.AgendadaEm.Date, c.AgendadaEm.ToString("HH:mm"), c.NotaFiscal ?? "");
         Remetente = Escolher(ParticipantesOpcoes, c.RemetenteId);
         Destinatario = Escolher(ParticipantesOpcoes, c.DestinatarioId);
         Veiculo = Escolher(VeiculosOpcoes, c.VeiculoId);
@@ -580,7 +582,7 @@ public partial class ColetasViewModel(IContexto contexto) : FrotaBase(contexto, 
     private void Nova()
     {
         Selecionada = null;
-        (Dia, Hora, Endereco, Mercadoria, Volumes, Peso, Valor, Observacao, Situacao) = (DateTime.Today, "08:00", "", "", "", "", "", "", Situacoes[0]);
+        (Dia, Hora, NotaFiscal, Endereco, Mercadoria, Volumes, Peso, Valor, Observacao, Situacao) = (DateTime.Today, "08:00", "", "", "", "", "", "", "", Situacoes[0]);
         (Remetente, Destinatario, Veiculo, Motorista, Rota) = (ParticipantesOpcoes.FirstOrDefault(), ParticipantesOpcoes.FirstOrDefault(), VeiculosOpcoes.FirstOrDefault(),
                                                               MotoristasOpcoes.FirstOrDefault(), RotasOpcoes.FirstOrDefault());
     }
@@ -590,7 +592,8 @@ public partial class ColetasViewModel(IContexto contexto) : FrotaBase(contexto, 
     {
         if (!TimeOnly.TryParse(Hora, out var hora)) { Erros.Add("Informe a hora no formato 08:30."); return; }
         var c = new Coleta(Selecionada?.C.Id ?? 0, Selecionada?.C.Numero ?? 0, Ext.Dia(Dia).ToDateTime(hora), Remetente?.Id, Destinatario?.Id, Endereco, Mercadoria,
-                           Ext.Int(Volumes) ?? 0, Formato.LerValor(Peso) ?? 0, Formato.LerValor(Valor) ?? 0, Veiculo?.Id, Motorista?.Id, Rota?.Id, Situacao?.Valor ?? "AGENDADA", Observacao);
+                           Ext.Int(Volumes) ?? 0, Formato.LerValor(Peso) ?? 0, Formato.LerValor(Valor) ?? 0, Veiculo?.Id, Motorista?.Id, Rota?.Id, Situacao?.Valor ?? "AGENDADA", Observacao,
+                           NotaFiscal: NotaFiscal);
         var r = await app.Frota().GravarColetaAsync(empresa, c, usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         await CarregarAsync();

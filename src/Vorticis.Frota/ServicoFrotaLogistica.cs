@@ -325,18 +325,18 @@ public sealed partial class ServicoFrota
 
     private Task<List<Coleta>> ListarColetasAsync(long empresa, DateOnly inicio, DateOnly fim, string? situacao, CancellationToken ct) => _db.ListarAsync("""
         SELECT c.id, c.numero, c.agendada_em, c.remetente_id, c.destinatario_id, c.endereco_coleta, c.mercadoria, c.volumes, c.peso_kg, c.valor_mercadoria, c.veiculo_id,
-               c.motorista_id, c.rota_id, c.situacao, c.observacao, rm.nome, ds.nome, v.placa, m.nome, ro.descricao
+               c.motorista_id, c.rota_id, c.situacao, c.observacao, rm.nome, ds.nome, v.placa, m.nome, ro.descricao, c.nota_fiscal
           FROM frota.coleta c LEFT JOIN core.participante rm ON rm.id = c.remetente_id LEFT JOIN core.participante ds ON ds.id = c.destinatario_id
                LEFT JOIN frota.veiculo v ON v.id = c.veiculo_id LEFT JOIN frota.motorista m ON m.id = c.motorista_id LEFT JOIN frota.rota ro ON ro.id = c.rota_id
          WHERE c.empresa_id = @e AND c.agendada_em::date BETWEEN @i AND @f AND (@s::text IS NULL OR c.situacao = @s) ORDER BY c.agendada_em DESC, c.numero DESC
         """, r => new Coleta(r.GetInt64(0), r.GetInt32(1), r.GetDateTime(2), r.Id(3), r.Id(4), r.GetString(5), r.Texto(6), r.GetInt32(7), r.GetDecimal(8), r.GetDecimal(9),
-                             r.Id(10), r.Id(11), r.Id(12), r.GetString(13), r.Texto(14), r.Texto(15), r.Texto(16), r.Texto(17), r.Texto(18), r.Texto(19)),
+                             r.Id(10), r.Id(11), r.Id(12), r.GetString(13), r.Texto(14), r.Texto(15), r.Texto(16), r.Texto(17), r.Texto(18), r.Texto(19), r.Texto(20)),
         ct, ("e", empresa), ("i", inicio), ("f", fim), ("s", situacao));
 
     public async Task<Resultado<int>> GravarColetaAsync(long empresa, Coleta c, long usuario, CancellationToken ct = default)
     {
         if (await Negar(usuario, empresa, P.FrotaOperacao, ct) is { } n) return Resultado<int>.Falha(n);
-        c = c with { EnderecoColeta = c.EnderecoColeta?.Trim() ?? "", Mercadoria = N(c.Mercadoria), Observacao = N(c.Observacao) };
+        c = c with { EnderecoColeta = c.EnderecoColeta?.Trim() ?? "", Mercadoria = N(c.Mercadoria), Observacao = N(c.Observacao), NotaFiscal = N(c.NotaFiscal) };
         if (RegrasLogistica.Validar(c) is { Count: > 0 } erros) return Resultado<int>.Falha(erros);
         return await Tentar(async () =>
         {
@@ -354,16 +354,17 @@ public sealed partial class ServicoFrota
             [
                 ("e", empresa), ("id", c.Id), ("n", numero), ("ag", c.AgendadaEm), ("rm", c.RemetenteId), ("ds", c.DestinatarioId), ("end", c.EnderecoColeta), ("mer", c.Mercadoria),
                 ("vol", c.Volumes), ("peso", c.PesoKg), ("val", c.ValorMercadoria), ("v", c.VeiculoId), ("m", c.MotoristaId), ("ro", c.RotaId), ("s", c.Situacao), ("o", c.Observacao),
+                ("nf", c.NotaFiscal),
             ];
             if (c.Id == 0)
                 await _db.ExecutarAsync("""
                     INSERT INTO frota.coleta (empresa_id, numero, agendada_em, remetente_id, destinatario_id, endereco_coleta, mercadoria, volumes, peso_kg, valor_mercadoria,
-                                              veiculo_id, motorista_id, rota_id, situacao, observacao)
-                    VALUES (@e, @n, @ag, @rm, @ds, @end, @mer, @vol, @peso, @val, @v, @m, @ro, @s, @o)
+                                              veiculo_id, motorista_id, rota_id, situacao, observacao, nota_fiscal)
+                    VALUES (@e, @n, @ag, @rm, @ds, @end, @mer, @vol, @peso, @val, @v, @m, @ro, @s, @o, @nf)
                     """, ct, p);
             else await _db.ExecutarAsync("""
                     UPDATE frota.coleta SET agendada_em = @ag, remetente_id = @rm, destinatario_id = @ds, endereco_coleta = @end, mercadoria = @mer, volumes = @vol, peso_kg = @peso,
-                           valor_mercadoria = @val, veiculo_id = @v, motorista_id = @m, rota_id = @ro, situacao = @s, observacao = @o WHERE id = @id AND empresa_id = @e
+                           valor_mercadoria = @val, veiculo_id = @v, motorista_id = @m, rota_id = @ro, situacao = @s, observacao = @o, nota_fiscal = @nf WHERE id = @id AND empresa_id = @e
                     """, ct, p);
             return numero;
         });
@@ -386,6 +387,7 @@ public sealed partial class ServicoFrota
         void L(string campo, string? valor) => linhas.Add(new LinhaRelatorio([campo, string.IsNullOrWhiteSpace(valor) ? "-" : valor]));
         L("Data e hora agendadas", c.AgendadaEm.ToString("dd/MM/yyyy HH:mm"));
         L("Situação", RegrasFrota.Rotulo(c.Situacao));
+        L("Nota fiscal", c.NotaFiscal);
         L("Remetente", c.Remetente);
         L("Destinatário", c.Destinatario);
         L("Endereço de coleta", c.EnderecoColeta);

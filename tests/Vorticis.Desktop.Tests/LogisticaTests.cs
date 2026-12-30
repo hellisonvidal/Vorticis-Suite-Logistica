@@ -358,14 +358,15 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             vm.FiltroVeiculo = vm.FiltroVeiculos[0];
             foreach (var c in new[]
             {
-                new Vorticis.Frota.Coleta(1, 1041, new DateTime(2026, 12, 30, 8, 0, 0), 1, 2, "Av. Industrial, 1250 – Guarulhos/SP", "Autopeças", 18, 3200m, 48500m, 1, 1, 1, "COLETADA", null, "Indústria Alfa Ltda", "Distribuidora Sul S/A", "ABC1D23", "Carlos Silva", "SP → PR"),
-                new Vorticis.Frota.Coleta(2, 1042, new DateTime(2026, 12, 30, 10, 30, 0), 3, 4, "Rod. Anhanguera, Km 98 – Campinas/SP", "Eletrônicos", 42, 4150m, 112000m, 2, 2, 2, "EM_COLETA", null, "TechBrasil Ind.", "Atacado Centro-Oeste", "DEF4G56", "Marcos Souza", "Campinas → GO"),
-                new Vorticis.Frota.Coleta(3, 1043, new DateTime(2026, 12, 30, 14, 0, 0), 5, 6, "Rua das Flores, 410 – Jundiaí/SP", "Alimentos secos", 65, 5800m, 34200m, 3, 3, 1, "AGENDADA", null, "Alimentos Serra", "Supermercados Litoral", "GHI7J89", "Roberto Lima", "SP → SC"),
-                new Vorticis.Frota.Coleta(4, 1044, new DateTime(2026, 12, 31, 9, 0, 0), 7, 8, "Av. dos Estados, 3200 – Santo André/SP", "Químicos embalados", 12, 2900m, 29800m, 1, 1, 3, "AGENDADA", null, "Química Paulista", "Minas Log Ltda", "ABC1D23", "Carlos Silva", "SP → MG"),
-                new Vorticis.Frota.Coleta(5, 1045, new DateTime(2026, 12, 29, 16, 15, 0), 9, 10, "Distrito Industrial, Lote 14 – Sorocaba/SP", "Têxtil", 30, 2400m, 19600m, 2, 2, 2, "COLETADA", null, "Fiação Vale Verde", "Moda Sul Comércio", "DEF4G56", "Marcos Souza", "Sorocaba → RS"),
+                new Vorticis.Frota.Coleta(1, 1041, new DateTime(2026, 12, 30, 8, 0, 0), 1, 2, "Av. Industrial, 1250 – Guarulhos/SP", "Autopeças", 18, 3200m, 48500m, 1, 1, 1, "COLETADA", null, "Indústria Alfa Ltda", "Distribuidora Sul S/A", "ABC1D23", "Carlos Silva", "SP → PR", "NF-e 45812"),
+                new Vorticis.Frota.Coleta(2, 1042, new DateTime(2026, 12, 30, 10, 30, 0), 3, 4, "Rod. Anhanguera, Km 98 – Campinas/SP", "Eletrônicos", 42, 4150m, 112000m, 2, 2, 2, "EM_COLETA", null, "TechBrasil Ind.", "Atacado Centro-Oeste", "DEF4G56", "Marcos Souza", "Campinas → GO", "NF-e 89204"),
+                new Vorticis.Frota.Coleta(3, 1043, new DateTime(2026, 12, 30, 14, 0, 0), 5, 6, "Rua das Flores, 410 – Jundiaí/SP", "Alimentos secos", 65, 5800m, 34200m, 3, 3, 1, "AGENDADA", null, "Alimentos Serra", "Supermercados Litoral", "GHI7J89", "Roberto Lima", "SP → SC", "NF-e 12035"),
+                new Vorticis.Frota.Coleta(4, 1044, new DateTime(2026, 12, 31, 9, 0, 0), 7, 8, "Av. dos Estados, 3200 – Santo André/SP", "Químicos embalados", 12, 2900m, 29800m, 1, 1, 3, "AGENDADA", null, "Química Paulista", "Minas Log Ltda", "ABC1D23", "Carlos Silva", "SP → MG", "NF-e 77419"),
+                new Vorticis.Frota.Coleta(5, 1045, new DateTime(2026, 12, 29, 16, 15, 0), 9, 10, "Distrito Industrial, Lote 14 – Sorocaba/SP", "Têxtil", 30, 2400m, 19600m, 2, 2, 2, "COLETADA", null, "Fiação Vale Verde", "Moda Sul Comércio", "DEF4G56", "Marcos Souza", "Sorocaba → RS", "NF-e 33108"),
             })
                 vm.Itens.Add(new Vorticis.Frota.Desktop.ViewModels.AgendaColetaItem(c));
             vm.Selecionada = vm.Itens[2];
+            Assert.Equal("NF-e 12035", vm.NotaFiscal);
 
             var view = Avalonia.Application.Current!.DataTemplates.First(d => d.Match(vm)).Build(vm)!;
             view.DataContext = vm;

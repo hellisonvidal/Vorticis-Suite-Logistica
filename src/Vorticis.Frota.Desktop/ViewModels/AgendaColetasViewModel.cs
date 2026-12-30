@@ -10,6 +10,7 @@ namespace Vorticis.Frota.Desktop.ViewModels;
 public sealed record AgendaColetaItem(Coleta C)
 {
     public int Numero => C.Numero;
+    public string NotaFiscal => C.NotaFiscal ?? "";
     public string Data => C.AgendadaEm.ToString("dd/MM/yyyy");
     public string Hora => C.AgendadaEm.ToString("HH:mm");
     public string DataHora => C.AgendadaEm.ToString("dd/MM HH:mm");
@@ -44,6 +45,7 @@ public partial class AgendaColetasViewModel(IContexto contexto) : FrotaBase(cont
     [ObservableProperty] private AgendaColetaItem? _selecionada;
     [ObservableProperty] private DateTime? _novaData = DateTime.Today;
     [ObservableProperty] private string _novaHora = "08:00";
+    [ObservableProperty] private string _notaFiscal = "";
 
     [ObservableProperty] private string _periodoTexto = "";
     [ObservableProperty] private int _totalColetas;
@@ -61,9 +63,10 @@ public partial class AgendaColetasViewModel(IContexto contexto) : FrotaBase(cont
 
     partial void OnSelecionadaChanged(AgendaColetaItem? value)
     {
-        if (value?.C is not { } c) return;
+        if (value?.C is not { } c) { NotaFiscal = ""; return; }
         NovaData = c.AgendadaEm.Date;
         NovaHora = c.AgendadaEm.ToString("HH:mm");
+        NotaFiscal = c.NotaFiscal ?? "";
     }
 
     /// <summary>Calcula o intervalo (início e fim) para visualização diária ou semanal (segunda a domingo).</summary>
@@ -156,12 +159,23 @@ public partial class AgendaColetasViewModel(IContexto contexto) : FrotaBase(cont
     }, Permissao.FrotaOperacao);
 
     [RelayCommand]
+    private Task SalvarNotaFiscalAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.C is not { } c) { Erros.Add("Selecione uma coleta na agenda."); return; }
+        var atualizada = c with { NotaFiscal = NotaFiscal };
+        var r = await app.Frota().GravarColetaAsync(empresa, atualizada, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        await CarregarAsync();
+        Mensagem = $"Nota fiscal da coleta nº {c.Numero} atualizada.";
+    }, Permissao.FrotaOperacao);
+
+    [RelayCommand]
     private Task ReagendarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
     {
         if (Selecionada?.C is not { } c) { Erros.Add("Selecione uma coleta na agenda."); return; }
         if (!TimeOnly.TryParse(NovaHora, out var hora)) { Erros.Add("Informe a hora no formato 08:30."); return; }
         var novaDataHora = Ext.Dia(NovaData).ToDateTime(hora);
-        var atualizada = c with { AgendadaEm = novaDataHora };
+        var atualizada = c with { AgendadaEm = novaDataHora, NotaFiscal = NotaFiscal };
         var r = await app.Frota().GravarColetaAsync(empresa, atualizada, usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         DataSelecionada = novaDataHora.Date;
