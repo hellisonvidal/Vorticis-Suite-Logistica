@@ -299,4 +299,44 @@ public partial class EmissaoNfeViewModel(IContexto contexto) : ModuloViewModel(c
         var caminho = ArquivosGerados.Salvar(r.Valor.Nome, r.Valor.Pdf);
         Mensagem = $"DANFE (PDF) salvo em: {caminho}";
     });
+
+    [RelayCommand]
+    private Task TestarSefazAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        var cfg = await app.Fiscal().Nfe.ConfiguracaoAsync(empresa, usuario);
+        if (!cfg.Sucesso) { MostrarResultado(cfg, ""); return; }
+        var rc = await CertificadosPadrao.AbrirParaTransmissaoAsync(Contexto);
+        if (!rc.Sucesso) { MostrarResultado(rc, ""); return; }
+        using var cert = rc.Valor;
+        try
+        {
+            var resp = await Vorticis.Fiscal.Sefaz.StatusSefazValidador.ConsultarStatusNfeAsync(DestUf.Trim().Length == 2 ? DestUf.Trim() : "SP", cfg.Valor.Ambiente, cert);
+            Mensagem = $"SEFAZ {resp.Uf} ({(resp.Ambiente == 1 ? "Produção" : "Homologação")}): cStat {resp.CStat} — {resp.Motivo}" +
+                       (resp.TempoMedioSeg is { } t ? $" (tempo médio {t}s)" : "");
+        }
+        catch (Exception ex) { Erros.Add(ex.Message); }
+    }, Permissao.FiscalDocumentosConsultar);
+
+    [RelayCommand]
+    private Task EnviarEmailAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.N is not { } n) { Erros.Add("Selecione a NF-e na lista."); return; }
+        if (string.IsNullOrWhiteSpace(DestEmail) || !DestEmail.Contains('@'))
+        { Erros.Add("Informe o e-mail do destinatário no campo E-mail acima para enviar o DANFE e o XML."); return; }
+        var pdf = await app.Fiscal().Nfe.DanfePdfAsync(empresa, n.Id, Contexto.DescricaoEmpresa, Contexto.Sessao?.Nome ?? "", usuario);
+        if (!pdf.Sucesso) { MostrarResultado(pdf, ""); return; }
+        var xml = await app.Fiscal().Nfe.ObterXmlAsync(empresa, n.Id, usuario);
+        if (!xml.Sucesso) { MostrarResultado(xml, ""); return; }
+        var anexos = new Vorticis.Fiscal.Comunicacao.AnexoEmail[]
+        {
+            new(pdf.Valor.Nome, pdf.Valor.Pdf, "application/pdf"),
+            new(xml.Valor.Nome, System.Text.Encoding.UTF8.GetBytes(xml.Valor.Xml), "application/xml"),
+        };
+        var env = await app.Fiscal().Email.EnviarDocumentoAsync(
+            empresa, DestEmail.Trim(), $"NF-e {n.Serie}-{n.Numero} — {Contexto.DescricaoEmpresa}",
+            $"Segue em anexo o DANFE (PDF) e o XML autorizado da NF-e {n.Serie}-{n.Numero} (chave {n.Chave}).",
+            "NFE", n.Chave, anexos, usuario);
+        if (!env.Sucesso) { MostrarResultado(env, ""); return; }
+        Mensagem = $"DANFE e XML enviados por e-mail para {DestEmail.Trim()}.";
+    }, Permissao.FiscalDocumentosImportar);
 }

@@ -58,7 +58,10 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
     string? IModuloDesktop.Icone => Icone;
 
     public IReadOnlyList<ItemMenu> ItensConfiguracoes { get; } =
-        [ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal)];
+    [
+        ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal),
+        ItemMenu.Tela("Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", CentralOperacionalViewModel.ChaveTela),
+    ];
 
     /// <summary>Abas de Cadastros › Parâmetros: os parâmetros das áreas do módulo (a aba Menus vem por último).</summary>
     protected abstract IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros { get; }
@@ -76,6 +79,9 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         catalogo.Instancia("ParametrosEmissaoLogistica", m => new ParametrosEmissaoLogisticaViewModel(m),
                 atualizarPermissoes: v => v.AtualizarPermissoes(), aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(TelasComuns.EmissaoFiscal, "Configurações › Parâmetros de emissão (NF-e, NFS-e e CT-e)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        catalogo.Instancia("CentralOperacionalLogistica", m => new CentralOperacionalViewModel(m),
+                aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(CentralOperacionalViewModel.ChaveTela, "Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 
     /// <summary>Áreas dos gráficos deste módulo (Relatórios › Gráficos e Relatórios › BI); vazio = sem gráficos; null = todas (Gestão).</summary>

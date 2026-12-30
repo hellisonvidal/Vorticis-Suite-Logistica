@@ -141,6 +141,17 @@ Os relatórios são os mesmos dos outros módulos (mesmos filtros, PDF e Excel) 
 
 **Cada usuário escolhe o seu.** Quem é administrador vê a opção **Aplicar para todos os usuários**: ao salvar com ela marcada, os itens desmarcados ficam escondidos para todos (os outros usuários não conseguem mostrá-los de novo; aparecem como *oculto pelo administrador*). Sem a opção marcada, a escolha vale só para você.
 
+## Central operacional
+
+**Onde fica:** *Configurações › Central operacional (Pneus, BI, Acertos, Bancário e Alertas)*. Reúne em abas seis painéis complementares da transportadora:
+
+- **Rentabilidade (BI):** cruza as receitas de fretes (CT-e e viagens) contra combustível, manutenção, pedágio/diárias e CIOT no período, mostrando a margem líquida por veículo e por cliente (tomador).
+- **Pneus:** cadastro por número de fogo, marca, medida, valor de aquisição e sulco (mm), com controle de instalação, rodízio, recapagem, custo por km e alerta de desgaste.
+- **Consumo (km/L):** média de consumo e custo por km de cada veículo no período, destacando desvios abaixo de 80% da média da frota.
+- **Acertos de Motorista:** fechamento de comissão sobre fretes, diárias, despesas reembolsáveis e adiantamentos do motorista no período.
+- **Bancário (CNAB / Pix / OFX):** configuração da conta bancária e chave Pix da empresa, geração de remessa **CNAB 240** e **CNAB 400** das duplicatas a receber em aberto, geração de **Pix Copia e Cola (BR Code EMV)** e importação de extrato **OFX ou CSV** com conciliação automática.
+- **Alertas, SMTP e Backup:** configuração do servidor **SMTP** (para envio de DANFE/XML por e-mail), política de **backup automático** com retenção e **sincronização DistDFe**, além da **Central de Alertas de Vencimento** (certificados digitais, CNH de motoristas e documentos de veículos/ANTT/seguros).
+
 ## Quem pode usar cada área
 
 As permissões são as dos perfis de acesso (*Configurações › Usuários*, aba *Perfis de acesso*): cada tela continua exigindo a função da sua área (ex.: Frota › Manutenção, Financeiro › Contas a pagar, Contábil › Lançamentos). Assim, o motorista-chefe pode trabalhar só no módulo Frotas, o comprador só em Compras e o financeiro só no módulo Financeiro, no mesmo programa; os módulos sem nenhuma função liberada mostram as telas bloqueadas.

@@ -51,6 +51,9 @@ public sealed class ServicosFiscais
         ImportacaoChave = new Sefaz.ServicoImportacaoChave(ds, Documentos, autorizador);
         Nfse = new Nfse.ServicoNfseNacional(ds, autorizador, Documentos);
         Nfe = new Nfe.ServicoNfeSefaz(ds, autorizador, Documentos);
+        Bancario = new Bancario.ServicoBancario(ds, autorizador);
+        Email = new Comunicacao.ServicoEmailFiscal(ds, autorizador);
+        Automacao = new Sistema.ServicoAutomacaoAlertas(ds, autorizador);
         Efd = new ServicoEfd(new RepositorioEfd(ds), autorizador, app.AssinadorSped);
         Fechamento = new Fechamento.ServicoFechamentoFiscal(ds, autorizador);
         OutrosLancamentosEfd = new ServicoOutrosLancamentosEfd(ds, autorizador);
@@ -75,6 +78,9 @@ public sealed class ServicosFiscais
     public ServicoEfd Efd { get; }
     public Nfse.ServicoNfseNacional Nfse { get; }
     public Nfe.ServicoNfeSefaz Nfe { get; }
+    public Bancario.ServicoBancario Bancario { get; }
+    public Comunicacao.ServicoEmailFiscal Email { get; }
+    public Sistema.ServicoAutomacaoAlertas Automacao { get; }
     public Sefaz.ServicoImportacaoChave ImportacaoChave { get; }
 }
 

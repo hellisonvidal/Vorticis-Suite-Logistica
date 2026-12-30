@@ -218,3 +218,4 @@ grafico.bi.clientes=13-logistica.md#bi-indicadores
 grafico.bi.fornecedores=13-logistica.md#bi-indicadores
 filiais=03-contabil.md#matriz-e-filiais
 relgrupo=03-contabil.md#relatorios-de-matriz-e-filiais
+centraloperacional=13-logistica.md#central-operacional
