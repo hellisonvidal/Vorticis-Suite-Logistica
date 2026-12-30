@@ -3,7 +3,7 @@
              x:Class="Vorticis.Frota.Desktop.Views.AgendaColetasView" x:DataType="vm:AgendaColetasViewModel">
   <Grid ColumnDefinitions="310,12,*" RowDefinitions="Auto,Auto,*,Auto" Margin="10">
     <!-- Cabeçalho e navegação -->
-    <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,8">
+    <DockPanel Grid.ColumnSpan="3" LastChildFill="False" Margin="0,0,0,8">
       <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
         <TextBlock Classes="titulo" Text="Agenda de coletas" VerticalAlignment="Center" />
         <Button Content="◀" Command="{Binding AnteriorCommand}" ToolTip.Tip="Período anterior" />
@@ -34,17 +34,17 @@
       <TextBlock Text="{Binding PeriodoTexto}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,4" />
     </WrapPanel>
 
-    <!-- Coluna esquerda: Calendário + cartões de resumo + ações rápidas -->
+    <!-- Coluna esquerda: Calendário + resumo do período -->
     <ScrollViewer Grid.Row="2" Grid.Column="0">
       <StackPanel Spacing="10">
         <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="6">
           <Calendar SelectedDate="{Binding DataSelecionada}" HorizontalAlignment="Center" />
         </Border>
 
-        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10">
-          <StackPanel Spacing="4">
+        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12">
+          <StackPanel Spacing="6">
             <TextBlock Text="Resumo do período" FontWeight="SemiBold" FontSize="13" />
-            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="3">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
               <TextBlock Text="Total de coletas:" FontSize="12" />
               <TextBlock Grid.Column="1" Text="{Binding TotalColetas}" FontWeight="Bold" FontSize="12" />
               <TextBlock Grid.Row="1" Text="Agendadas:" FontSize="12" Foreground="#0369A1" />
@@ -60,43 +60,41 @@
             </Grid>
           </StackPanel>
         </Border>
-
-        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10" IsEnabled="{Binding PodeEditar}">
-          <StackPanel Spacing="6">
-            <TextBlock Text="Ações na coleta selecionada" FontWeight="SemiBold" FontSize="13" />
-            <WrapPanel Orientation="Horizontal">
-              <Button Content="Iniciar coleta" Command="{Binding IniciarColetaCommand}" Margin="0,0,6,6" />
-              <Button Content="Concluir coleta" Classes="accent" Command="{Binding ConcluirColetaCommand}" Margin="0,0,6,6" />
-              <Button Content="Cancelar" Command="{Binding CancelarColetaCommand}" Margin="0,0,6,6" />
-              <Button Content="Imprimir PDF" Command="{Binding ImprimirOrdemCommand}" Margin="0,0,6,6" />
-            </WrapPanel>
-            <TextBlock Text="Reagendar coleta selecionada" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0" />
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <CalendarDatePicker SelectedDate="{Binding NovaData}" Width="140" />
-              <TextBox Text="{Binding NovaHora}" Width="70" Watermark="08:00" />
-            </StackPanel>
-            <Button Content="Salvar novo horário" Command="{Binding ReagendarCommand}" HorizontalAlignment="Left" />
-          </StackPanel>
-        </Border>
       </StackPanel>
     </ScrollViewer>
 
-    <!-- Coluna direita: Grade cronológica da agenda -->
-    <DataGrid Grid.Row="2" Grid.Column="2" ItemsSource="{Binding Itens}" SelectedItem="{Binding Selecionada}"
-              IsReadOnly="True" AutoGenerateColumns="False">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="Data/Hora" Binding="{ReflectionBinding DataHora}" Width="105" />
-        <DataGridTextColumn Header="Nº" Binding="{ReflectionBinding Numero}" Width="55" />
-        <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="95" />
-        <DataGridTextColumn Header="Remetente" Binding="{ReflectionBinding Remetente}" Width="150" />
-        <DataGridTextColumn Header="Destinatário" Binding="{ReflectionBinding Destinatario}" Width="150" />
-        <DataGridTextColumn Header="Endereço de coleta" Binding="{ReflectionBinding Endereco}" Width="*" />
-        <DataGridTextColumn Header="Carga" Binding="{ReflectionBinding VolumesPeso}" Width="125" />
-        <DataGridTextColumn Header="Motorista" Binding="{ReflectionBinding Motorista}" Width="125" />
-        <DataGridTextColumn Header="Placa" Binding="{ReflectionBinding Placa}" Width="85" />
-        <DataGridTextColumn Header="Rota" Binding="{ReflectionBinding Rota}" Width="120" />
-      </DataGrid.Columns>
-    </DataGrid>
+    <!-- Coluna direita: Grade cronológica + barra de ações da coleta selecionada -->
+    <Grid Grid.Row="2" Grid.Column="2" RowDefinitions="*,Auto" RowSpacing="10">
+      <DataGrid Grid.Row="0" ItemsSource="{Binding Itens}" SelectedItem="{Binding Selecionada}"
+                IsReadOnly="True" AutoGenerateColumns="False" CanUserResizeColumns="True">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Data/Hora" Binding="{ReflectionBinding DataHora}" Width="98" />
+          <DataGridTextColumn Header="Nº" Binding="{ReflectionBinding Numero}" Width="52" />
+          <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="88" />
+          <DataGridTextColumn Header="Remetente" Binding="{ReflectionBinding Remetente}" Width="135" />
+          <DataGridTextColumn Header="Destinatário" Binding="{ReflectionBinding Destinatario}" Width="135" />
+          <DataGridTextColumn Header="Endereço de coleta" Binding="{ReflectionBinding Endereco}" Width="210" />
+          <DataGridTextColumn Header="Carga" Binding="{ReflectionBinding VolumesPeso}" Width="130" />
+          <DataGridTextColumn Header="Motorista" Binding="{ReflectionBinding Motorista}" Width="105" />
+          <DataGridTextColumn Header="Placa" Binding="{ReflectionBinding Placa}" Width="80" />
+          <DataGridTextColumn Header="Rota" Binding="{ReflectionBinding Rota}" Width="115" />
+        </DataGrid.Columns>
+      </DataGrid>
+
+      <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10" IsEnabled="{Binding PodeEditar}">
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="Coleta selecionada:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4" />
+          <Button Content="Iniciar coleta" Command="{Binding IniciarColetaCommand}" Margin="0,0,6,4" />
+          <Button Content="Concluir coleta" Classes="accent" Command="{Binding ConcluirColetaCommand}" Margin="0,0,6,4" />
+          <Button Content="Cancelar" Command="{Binding CancelarColetaCommand}" Margin="0,0,6,4" />
+          <Button Content="Imprimir PDF" Command="{Binding ImprimirOrdemCommand}" Margin="0,0,16,4" />
+          <TextBlock Text="Reagendar:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+          <CalendarDatePicker SelectedDate="{Binding NovaData}" Width="135" Margin="0,0,6,4" />
+          <TextBox Text="{Binding NovaHora}" Width="68" Watermark="08:00" Margin="0,0,6,4" />
+          <Button Content="Salvar horário" Command="{Binding ReagendarCommand}" Margin="0,0,0,4" />
+        </WrapPanel>
+      </Border>
+    </Grid>
 
     <c:MensagensView Grid.Row="3" Grid.ColumnSpan="3" Margin="0,6,0,0" />
   </Grid>

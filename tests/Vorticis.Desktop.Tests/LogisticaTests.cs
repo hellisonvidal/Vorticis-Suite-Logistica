@@ -332,4 +332,57 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.Equal((4, "160101"), (cfgNfse.Serie, cfgNfse.CodigoTribNacional));
         Assert.Equal("87654321", (await frota.ConfiguracaoSefazAsync(empresa, ct)).Rntrc);
     }
+
+    [Fact]
+    public async Task Agenda_de_coletas_renderiza_com_dados_de_exemplo()
+    {
+        var pasta = Environment.GetEnvironmentVariable("VORTICIS_SCREENSHOTS");
+        var ok = await ForaDaSessao(headless.Sessao.Dispatch(() =>
+        {
+            HospedeiroSuite.IncluirTelas(Avalonia.Application.Current!, ModuloLogistica.Apps());
+            var main = Modulo<ModuloTransporte>();
+            var vm = new Vorticis.Frota.Desktop.ViewModels.AgendaColetasViewModel(main)
+            {
+                DataSelecionada = new DateTime(2026, 12, 30),
+                PeriodoTexto = "Semana de 28/12/2026 a 03/01/2027",
+                TotalColetas = 5,
+                TotalAgendadas = 2,
+                TotalEmColeta = 1,
+                TotalColetadas = 2,
+                TotalCanceladas = 0,
+                PesoTotalTexto = "18.450,0 kg",
+            };
+            vm.FiltroMotoristas.Add(new Vorticis.Frota.Desktop.ViewModels.Opcao(null, "(todos)"));
+            vm.FiltroMotorista = vm.FiltroMotoristas[0];
+            vm.FiltroVeiculos.Add(new Vorticis.Frota.Desktop.ViewModels.Opcao(null, "(todos)"));
+            vm.FiltroVeiculo = vm.FiltroVeiculos[0];
+            foreach (var c in new[]
+            {
+                new Vorticis.Frota.Coleta(1, 1041, new DateTime(2026, 12, 30, 8, 0, 0), 1, 2, "Av. Industrial, 1250 – Guarulhos/SP", "Autopeças", 18, 3200m, 48500m, 1, 1, 1, "COLETADA", null, "Indústria Alfa Ltda", "Distribuidora Sul S/A", "ABC1D23", "Carlos Silva", "SP → PR"),
+                new Vorticis.Frota.Coleta(2, 1042, new DateTime(2026, 12, 30, 10, 30, 0), 3, 4, "Rod. Anhanguera, Km 98 – Campinas/SP", "Eletrônicos", 42, 4150m, 112000m, 2, 2, 2, "EM_COLETA", null, "TechBrasil Ind.", "Atacado Centro-Oeste", "DEF4G56", "Marcos Souza", "Campinas → GO"),
+                new Vorticis.Frota.Coleta(3, 1043, new DateTime(2026, 12, 30, 14, 0, 0), 5, 6, "Rua das Flores, 410 – Jundiaí/SP", "Alimentos secos", 65, 5800m, 34200m, 3, 3, 1, "AGENDADA", null, "Alimentos Serra", "Supermercados Litoral", "GHI7J89", "Roberto Lima", "SP → SC"),
+                new Vorticis.Frota.Coleta(4, 1044, new DateTime(2026, 12, 31, 9, 0, 0), 7, 8, "Av. dos Estados, 3200 – Santo André/SP", "Químicos embalados", 12, 2900m, 29800m, 1, 1, 3, "AGENDADA", null, "Química Paulista", "Minas Log Ltda", "ABC1D23", "Carlos Silva", "SP → MG"),
+                new Vorticis.Frota.Coleta(5, 1045, new DateTime(2026, 12, 29, 16, 15, 0), 9, 10, "Distrito Industrial, Lote 14 – Sorocaba/SP", "Têxtil", 30, 2400m, 19600m, 2, 2, 2, "COLETADA", null, "Fiação Vale Verde", "Moda Sul Comércio", "DEF4G56", "Marcos Souza", "Sorocaba → RS"),
+            })
+                vm.Itens.Add(new Vorticis.Frota.Desktop.ViewModels.AgendaColetaItem(c));
+            vm.Selecionada = vm.Itens[2];
+
+            var view = Avalonia.Application.Current!.DataTemplates.First(d => d.Match(vm)).Build(vm)!;
+            view.DataContext = vm;
+            var janela = new Window { Width = 1360, Height = 800, Content = view, Background = Avalonia.Media.Brushes.White };
+            janela.Show();
+            Dispatcher.UIThread.RunJobs();
+            janela.UpdateLayout();
+            var quadro = janela.CaptureRenderedFrame();
+            Assert.NotNull(quadro);
+            if (!string.IsNullOrWhiteSpace(pasta))
+            {
+                Directory.CreateDirectory(pasta);
+                quadro.Save(Path.Combine(pasta, "agenda_coletas.png"));
+            }
+            janela.Close();
+            return Task.FromResult(true);
+        }, TestContext.Current.CancellationToken));
+        Assert.True(ok);
+    }
 }
