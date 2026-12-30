@@ -397,4 +397,44 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         }, TestContext.Current.CancellationToken));
         Assert.True(ok);
     }
+
+    [Fact]
+    public async Task Contas_a_pagar_em_Compras_oculta_nova_duplicata_e_altera_vencimento_individual_e_lote()
+    {
+        Vorticis.Infra.Tests.BancoDeTeste.ExigirBanco();
+        var ct = TestContext.Current.CancellationToken;
+        var adm = await db.AdminAsync();
+        var empresa = await db.CriarEmpresaAsync("19131243000197");
+        var partId = await db.EscalarAsync<long>(
+            "INSERT INTO core.participante (empresa_id, codigo, nome, cpf_cnpj, uf) VALUES (@e, 'FOR1', 'Fornecedor Teste', '11222333000181', 'SP') RETURNING id",
+            ("e", empresa));
+
+        var vmCompras = new Fiscal.Desktop.ViewModels.ContasPagarViewModel(new MainViewModel(new ModuloCompras()));
+        var vmFinanceiro = new Fiscal.Desktop.ViewModels.ContasReceberViewModel(new MainViewModel(new ModuloFinanceiro()));
+        Assert.False(vmCompras.PermiteNovaDuplicata);
+        Assert.True(vmFinanceiro.PermiteNovaDuplicata);
+
+        var fiscal = Vorticis.Fiscal.ServicosFiscais.De(db.App);
+        var emissao = new DateOnly(2026, 12, 10);
+        var r1 = await fiscal.Duplicatas.GravarAsync(empresa, new Vorticis.Fiscal.Duplicatas.DadosDuplicata(0, Vorticis.Fiscal.Duplicatas.TipoDuplicata.Pagar, partId, "NF100", "001", emissao, new DateOnly(2026, 12, 20), 500m, null), adm, ct);
+        var r2 = await fiscal.Duplicatas.GravarAsync(empresa, new Vorticis.Fiscal.Duplicatas.DadosDuplicata(0, Vorticis.Fiscal.Duplicatas.TipoDuplicata.Pagar, partId, "NF101", "001", emissao, new DateOnly(2026, 12, 25), 800m, null), adm, ct);
+        Assert.True(r1.Sucesso && r2.Sucesso);
+
+        // Alteração individual
+        var ind = await fiscal.ManutencaoLote.AlterarVencimentoDuplicatasAsync(empresa, [r1.Valor], new DateOnly(2027, 1, 15), adm, ct);
+        Assert.True(ind.Sucesso);
+        Assert.Equal(1, ind.Valor);
+
+        // Alteração em lote
+        var lote = await fiscal.ManutencaoLote.AlterarVencimentoDuplicatasAsync(empresa, [r1.Valor, r2.Valor], new DateOnly(2027, 1, 28), adm, ct);
+        Assert.True(lote.Sucesso);
+        Assert.Equal(2, lote.Valor);
+
+        // Rejeita vencimento anterior à emissão
+        var invalido = await fiscal.ManutencaoLote.AlterarVencimentoDuplicatasAsync(empresa, [r1.Valor], new DateOnly(2026, 12, 1), adm, ct);
+        Assert.False(invalido.Sucesso);
+
+        var lista = await fiscal.Duplicatas.ConsultarAsync(empresa, new Vorticis.Fiscal.Duplicatas.FiltroDuplicatas(Vorticis.Fiscal.Duplicatas.TipoDuplicata.Pagar), adm, ct);
+        Assert.All(lista.Valor, d => Assert.Equal(new DateOnly(2027, 1, 28), d.Vencimento));
+    }
 }

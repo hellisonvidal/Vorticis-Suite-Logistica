@@ -296,4 +296,55 @@ public sealed class ServicoManutencaoNotasLote(NpgsqlDataSource ds, Autorizador 
             : $"{geradas} duplicata(s) gerada(s) em lote com sucesso.";
         return Resultado<ResultadoGeracaoDuplicatasLote>.Ok(new ResultadoGeracaoDuplicatasLote(geradas, ignoradas, resumo));
     }
+
+    /// <summary>Altera a data de vencimento de uma ou mais duplicatas em aberto (individual ou em lote).</summary>
+    public async Task<Resultado<int>> AlterarVencimentoDuplicatasAsync(
+        long empresaId, IReadOnlyCollection<long> duplicataIds, DateOnly novoVencimento, long usuarioId, CancellationToken ct = default)
+    {
+        if (await autorizador.NegarAsync<int>(usuarioId, empresaId, Permissao.FiscalDuplicatasManter, ct) is { } negado)
+            return negado;
+        var ids = duplicataIds.Distinct().ToArray();
+        if (ids.Length == 0)
+            return Resultado<int>.Falha("Selecione ou marque ao menos uma duplicata.");
+
+        await using var conn = await ds.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var erros = new List<string>();
+        await using (var cmdVal = new NpgsqlCommand("""
+            SELECT numero_documento || '/' || parcela, emissao, situacao
+              FROM fiscal.duplicata
+             WHERE empresa_id = @e AND id = ANY(@ids)
+            """, conn, tx))
+        {
+            cmdVal.Parameters.AddWithValue("e", empresaId);
+            cmdVal.Parameters.AddWithValue("ids", ids);
+            await using var r = await cmdVal.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+            {
+                var doc = r.GetString(0);
+                var emissao = r.GetFieldValue<DateOnly>(1);
+                var sit = r.GetString(2);
+                if (sit is not ("ABERTA" or "PARCIAL"))
+                    erros.Add($"Duplicata {doc} está {sit.ToLowerInvariant()} e não pode ter o vencimento alterado.");
+                else if (novoVencimento < emissao)
+                    erros.Add($"Duplicata {doc}: o novo vencimento ({novoVencimento:dd/MM/yyyy}) não pode ser anterior à emissão ({emissao:dd/MM/yyyy}).");
+            }
+        }
+        if (erros.Count > 0) return Resultado<int>.Falha(erros);
+
+        await using var cmdUpd = new NpgsqlCommand("""
+            UPDATE fiscal.duplicata
+               SET vencimento = @venc, atualizado_em = now()
+             WHERE empresa_id = @e AND id = ANY(@ids) AND situacao IN ('ABERTA', 'PARCIAL')
+            """, conn, tx);
+        cmdUpd.Parameters.AddWithValue("e", empresaId);
+        cmdUpd.Parameters.AddWithValue("ids", ids);
+        cmdUpd.Parameters.AddWithValue("venc", novoVencimento);
+        var alteradas = await cmdUpd.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);
+        if (alteradas == 0)
+            return Resultado<int>.Falha("Nenhuma duplicata em aberto encontrada para alteração.");
+        return Resultado<int>.Ok(alteradas);
+    }
 }
