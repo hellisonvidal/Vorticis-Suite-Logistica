@@ -197,11 +197,13 @@ public class DigitacaoProdutosIntegracaoTests(BancoDeTeste db) : IClassFixture<B
         var saida = await dig.GravarAsync(empresa, Nota(TipoOperacao.Saida, cli, [Item("5102", 3, 100m, produto, icms: 54m, bc: 300m)], "2001"), adm, ct);
         Assert.True(saida.Sucesso, string.Join(";", saida.Erros));
         Assert.Equal(2, (await docs.ConsultarAsync(empresa, new FiltroDocumentos(), adm, ct)).Valor.Count);
-        // XML importado não é editável como digitado
+        // XML importado (não contabilizado) também pode ter seus lançamentos alterados, preservando a chave
         await docs.ImportarAsync(empresa, [new ArquivoXml("x.xml", XmlsDeTeste.Bytes(XmlsDeTeste.Nfe("12345678000195", XmlsDeTeste.CnpjCliente, 1, 300, Mar, [new ItemNfe("5102", 10m)])))], adm, ct: ct);
         var xmlDoc = (await docs.ConsultarAsync(empresa, new FiltroDocumentos(Texto: "300"), adm, ct)).Valor.Single(x => x.Numero == "300");
         Assert.False(xmlDoc.Digitado);
-        Assert.Contains("Somente notas digitadas", (await dig.GravarAsync(empresa, Nota(TipoOperacao.Saida, cli, [Item("5102", 1, 10m)], "300", xmlDoc.Id), adm, ct)).Erros[0]);
+        var editXml = await dig.GravarAsync(empresa, Nota(TipoOperacao.Saida, cli, [Item("5102", 1, 15m)], "300", xmlDoc.Id), adm, ct);
+        Assert.True(editXml.Sucesso, string.Join(";", editXml.Erros));
+        Assert.Equal(15m, (await dig.ObterAsync(empresa, xmlDoc.Id, adm, ct)).Valor.Totais.Total);
 
         // edição: troca itens e totais, preservando o id
         var editada = Nota(TipoOperacao.Entrada, forn, [Item("1102", 1, 80m)], id: d.Id) with { Chave = chave };

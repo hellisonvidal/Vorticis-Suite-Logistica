@@ -19,54 +19,40 @@
   </UserControl.Styles>
   <!-- Notas fiscais de entrada / saída: consulta das notas lançadas e importadas. "Novo lançamento" e "Abrir" (ou duplo clique / Enter)
        abrem a nota numa janela pop-up (DigitacaoNotaView). -->
-  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="8,4">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="8,4">
     <TextBlock Classes="titulo" Text="{Binding Titulo}" Margin="0,0,0,4" />
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
-      <TextBlock Text="Período" VerticalAlignment="Center" />
-      <CalendarDatePicker SelectedDate="{Binding FiltroInicio}" Width="130" />
-      <TextBlock Text="a" VerticalAlignment="Center" />
-      <CalendarDatePicker SelectedDate="{Binding FiltroFim}" Width="130" />
-      <ComboBox ItemsSource="{x:Static vm:DigitacaoDocumentoViewModel.FiltrosModelo}" SelectedIndex="{Binding FiltroModelo}" Width="150" IsVisible="{Binding EscolheModelo}" />
-      <TextBox Text="{Binding FiltroTexto}" Width="220" Watermark="Número, chave, nome ou CNPJ" />
-      <Button Classes="mini" Content="Consultar" Command="{Binding ConsultarCommand}" />
-      <Button Classes="mini accent" Content="Novo lançamento" Command="{Binding NovoLancamentoCommand}" IsEnabled="{Binding PodeManter}" />
-      <Button Classes="mini" Content="Abrir" Command="{Binding AbrirCommand}" ToolTip.Tip="Abre a nota selecionada (também com duplo clique ou Enter)" />
-      <Button Classes="mini" Content="Excluir" Command="{Binding ExcluirCommand}" IsEnabled="{Binding PodeManter}"
-              ToolTip.Tip="Exclui a nota selecionada, lançada ou importada (contabilizada: desfaz a contabilização antes, com confirmação)" />
-      <Button Classes="mini" Content="Importar XML ▾" IsEnabled="{Binding Importador.PodeIniciar}"
-              ToolTip.Tip="Importa NF-e, NFC-e e NFS-e (arquivo, vários arquivos, pasta com subpastas ou .zip); as notas aparecem na lista abaixo">
-        <Button.Flyout>
-          <MenuFlyout>
-            <MenuItem Header="Arquivo(s) XML ou .zip..." Click="ImportarArquivos" />
-            <MenuItem Header="Pasta (inclui as subpastas)..." Click="ImportarPasta" />
-          </MenuFlyout>
-        </Button.Flyout>
-      </Button>
+    <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
+      <TextBlock Text="Período" VerticalAlignment="Center" Margin="0,0,6,4" />
+      <CalendarDatePicker SelectedDate="{Binding FiltroInicio}" Width="130" Margin="0,0,6,4" />
+      <TextBlock Text="a" VerticalAlignment="Center" Margin="0,0,6,4" />
+      <CalendarDatePicker SelectedDate="{Binding FiltroFim}" Width="130" Margin="0,0,6,4" />
+      <ComboBox ItemsSource="{x:Static vm:DigitacaoDocumentoViewModel.FiltrosModelo}" SelectedIndex="{Binding FiltroModelo}" Width="150" IsVisible="{Binding EscolheModelo}" Margin="0,0,6,4" />
+      <TextBox Text="{Binding FiltroTexto}" Width="220" Watermark="Número, chave, nome ou CNPJ" Margin="0,0,6,4" />
+      <Button Classes="mini" Content="Consultar" Command="{Binding ConsultarCommand}" Margin="0,0,6,4" />
+      <Button Classes="mini accent" Content="Novo lançamento" Command="{Binding NovoLancamentoCommand}" IsEnabled="{Binding PodeManter}" Margin="0,0,6,4" />
+      <Button Classes="mini" Content="Alterar" Command="{Binding AbrirCommand}" IsEnabled="{Binding PodeManter}" Margin="0,0,6,4"
+              ToolTip.Tip="Abre a nota selecionada para alteração dos lançamentos e atualização do Contas a pagar (também com duplo clique ou Enter)" />
+      <Button Classes="mini" Content="Excluir selecionadas" Command="{Binding ExcluirLoteCommand}" IsEnabled="{Binding PodeManter}" Margin="0,0,0,4"
+              ToolTip.Tip="Exclui em lote as notas marcadas na grade (ou a selecionada); notas contabilizadas têm a contabilização estornada mediante confirmação" />
+    </WrapPanel>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+      <CheckBox Content="Selecionar todas as notas listadas" IsChecked="{Binding SelecionarTodas}" FontSize="12" />
     </StackPanel>
-    <!-- Importação individual pela chave de acesso (SEFAZ / Ambiente Nacional, com o certificado da empresa) -->
-    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding PodeManter}" Margin="0,0,0,4">
-      <TextBox Text="{Binding ChaveImportacao}" Width="380" Watermark="Chave de acesso da NF-e (44 dígitos)" MaxLength="60" />
-      <Button Classes="mini" Content="Importar pela chave" Command="{Binding ImportarChaveCommand}"
-              ToolTip.Tip="Baixa o XML da NF-e na SEFAZ (Ambiente Nacional, como no Portal da NF-e) com o certificado digital da empresa e importa a nota" />
-      <Button Classes="mini" Content="Manifestar ciência" Command="{Binding ManifestarCienciaCommand}" IsVisible="{Binding PodeManifestar}"
-              ToolTip.Tip="Registra a Ciência da operação (manifestação do destinatário), que libera o XML completo" />
-    </StackPanel>
-    <g:PainelImportacaoView Grid.Row="3" DataContext="{Binding Importador}" />
-    <c:MensagensView Grid.Row="4" DataContext="{Binding Importador}" />
-    <DataGrid x:Name="ListaNotas" Grid.Row="5" g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Lista}" SelectedItem="{Binding Selecionada}" IsReadOnly="True"
+    <DataGrid x:Name="ListaNotas" Grid.Row="3" g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Lista}" SelectedItem="{Binding Selecionada}"
               AutoGenerateColumns="False" DoubleTapped="AoDuploClique" KeyDown="AoTeclarLista">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Data" Binding="{ReflectionBinding Data}" Width="95" />
-        <DataGridTextColumn Header="Modelo" Binding="{ReflectionBinding Modelo}" Width="75" />
-        <DataGridTextColumn Header="Série" Binding="{ReflectionBinding Serie}" Width="60" />
-        <DataGridTextColumn Header="Número" Binding="{ReflectionBinding Numero}" Width="90" />
-        <DataGridTextColumn Header="Cliente / fornecedor" Binding="{ReflectionBinding Participante}" Width="*" MinWidth="170" />
-        <DataGridTextColumn Header="Valor" Binding="{ReflectionBinding Valor}" Width="105" />
-        <DataGridTextColumn Header="Origem" Binding="{ReflectionBinding Origem}" Width="80" />
-        <DataGridTextColumn Header="Contab." Binding="{ReflectionBinding Contabilizado}" Width="75" />
+        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding Marcada}" Width="50" />
+        <DataGridTextColumn Header="Data" Binding="{ReflectionBinding Data}" IsReadOnly="True" Width="95" />
+        <DataGridTextColumn Header="Modelo" Binding="{ReflectionBinding Modelo}" IsReadOnly="True" Width="75" />
+        <DataGridTextColumn Header="Série" Binding="{ReflectionBinding Serie}" IsReadOnly="True" Width="60" />
+        <DataGridTextColumn Header="Número" Binding="{ReflectionBinding Numero}" IsReadOnly="True" Width="90" />
+        <DataGridTextColumn Header="Cliente / fornecedor" Binding="{ReflectionBinding Participante}" IsReadOnly="True" Width="*" MinWidth="170" />
+        <DataGridTextColumn Header="Valor" Binding="{ReflectionBinding Valor}" IsReadOnly="True" Width="105" />
+        <DataGridTextColumn Header="Origem" Binding="{ReflectionBinding Origem}" IsReadOnly="True" Width="80" />
+        <DataGridTextColumn Header="Contab." Binding="{ReflectionBinding Contabilizado}" IsReadOnly="True" Width="75" />
       </DataGrid.Columns>
     </DataGrid>
-    <StackPanel Grid.Row="6" Spacing="2">
+    <StackPanel Grid.Row="4" Spacing="2">
       <TextBlock Text="{Binding ResumoLista}" FontWeight="SemiBold" Margin="0,4,0,0" />
       <c:MensagensView IsVisible="{Binding !DigitacaoAberta}" />
     </StackPanel>

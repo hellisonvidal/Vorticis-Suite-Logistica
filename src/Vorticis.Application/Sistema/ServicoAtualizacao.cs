@@ -14,19 +14,26 @@ public sealed record InfoAtualizacao(
     string? UrlInstalador,
     string? NomeInstalador);
 
+public sealed record ProgressoDownload(long BytesRecebidos, long? TotalBytes)
+{
+    public double Percentual => TotalBytes is > 0 ? Math.Clamp(BytesRecebidos * 100.0 / TotalBytes.Value, 0, 100) : 0;
+}
+
 public interface IClienteAtualizacao
 {
     Task<string> ObterJsonUltimaReleaseAsync(CancellationToken ct = default);
     Task BaixarArquivoAsync(string url, string caminhoDestino, CancellationToken ct = default);
+    Task BaixarArquivoAsync(string url, string caminhoDestino, IProgress<ProgressoDownload>? progresso, CancellationToken ct = default)
+        => BaixarArquivoAsync(url, caminhoDestino, ct);
 }
 
 public sealed class ClienteAtualizacaoGitHub(HttpClient? http = null) : IClienteAtualizacao
 {
     public const string UrlUltimaRelease = "https://api.github.com/repos/hellisonvidal/Vorticis-Suite-Logistica/releases/latest";
 
-    private HttpClient CriarHttp()
+    private HttpClient CriarHttp(TimeSpan? timeout = null)
     {
-        var cli = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var cli = http ?? new HttpClient { Timeout = timeout ?? TimeSpan.FromSeconds(30) };
         if (cli.DefaultRequestHeaders.UserAgent.Count == 0)
             cli.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("VorticisSuiteLogistica", "1.0"));
         if (!cli.DefaultRequestHeaders.Accept.Any(a => a.MediaType == "application/vnd.github+json"))
@@ -47,26 +54,38 @@ public sealed class ClienteAtualizacaoGitHub(HttpClient? http = null) : ICliente
         finally { if (proprio) cli.Dispose(); }
     }
 
-    public async Task BaixarArquivoAsync(string url, string caminhoDestino, CancellationToken ct = default)
+    public Task BaixarArquivoAsync(string url, string caminhoDestino, CancellationToken ct = default)
+        => BaixarArquivoAsync(url, caminhoDestino, null, ct);
+
+    public async Task BaixarArquivoAsync(string url, string caminhoDestino, IProgress<ProgressoDownload>? progresso, CancellationToken ct = default)
     {
         var proprio = http is null;
-        var cli = CriarHttp();
+        var cli = CriarHttp(TimeSpan.FromMinutes(10));
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(caminhoDestino)!);
             using var r = await cli.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             r.EnsureSuccessStatusCode();
+            var total = r.Content.Headers.ContentLength;
             await using var origem = await r.Content.ReadAsStreamAsync(ct);
             await using var destino = File.Create(caminhoDestino);
-            await origem.CopyToAsync(destino, ct);
+            var buffer = new byte[81920];
+            long lidos = 0;
+            int n;
+            while ((n = await origem.ReadAsync(buffer, ct)) > 0)
+            {
+                await destino.WriteAsync(buffer.AsMemory(0, n), ct);
+                lidos += n;
+                progresso?.Report(new ProgressoDownload(lidos, total));
+            }
         }
         finally { if (proprio) cli.Dispose(); }
     }
 }
 
 /// <summary>
-/// Verifica novas versões publicadas no GitHub Releases (hellisonvidal/Vorticis-Suite-Logistica),
-/// compara versões semânticas e baixa o instalador para atualização por dentro do próprio sistema.
+/// Verifica novas versões publicadas, compara versões semânticas e baixa o instalador com progresso
+/// para atualização direta por dentro do próprio sistema (sem abrir navegador).
 /// </summary>
 public static class ServicoAtualizacao
 {
@@ -127,16 +146,16 @@ public static class ServicoAtualizacao
     }
 
     public static async Task<Resultado<string>> BaixarInstaladorAsync(
-        InfoAtualizacao info, string? pastaDestino = null, IClienteAtualizacao? cliente = null, CancellationToken ct = default)
+        InfoAtualizacao info, string? pastaDestino = null, IClienteAtualizacao? cliente = null, CancellationToken ct = default, IProgress<ProgressoDownload>? progresso = null)
     {
         if (string.IsNullOrWhiteSpace(info.UrlInstalador))
-            return Resultado<string>.Falha("Esta versão ainda não possui instalador anexado; abra a página da versão para baixar manualmente.");
+            return Resultado<string>.Falha($"O instalador da versão {info.VersaoDisponivel} ainda está sendo preparado pelo servidor. Aguarde alguns minutos e clique em Verificar atualizações novamente.");
         try
         {
             var pasta = pastaDestino ?? Path.Combine(Path.GetTempPath(), "VorticisAtualizacao");
             var nome = string.IsNullOrWhiteSpace(info.NomeInstalador) ? $"Setup-VorticisSuiteLogistica-{info.VersaoDisponivel}.exe" : info.NomeInstalador;
             var caminho = Path.Combine(pasta, nome);
-            await (cliente ?? new ClienteAtualizacaoGitHub()).BaixarArquivoAsync(info.UrlInstalador, caminho, ct);
+            await (cliente ?? new ClienteAtualizacaoGitHub()).BaixarArquivoAsync(info.UrlInstalador, caminho, progresso, ct);
             return Resultado<string>.Ok(caminho);
         }
         catch (Exception ex)

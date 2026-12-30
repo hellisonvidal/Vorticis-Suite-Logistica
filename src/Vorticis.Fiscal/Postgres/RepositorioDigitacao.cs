@@ -69,19 +69,17 @@ public sealed class RepositorioDigitacao(NpgsqlDataSource ds) : IRepositorioDigi
 
             if (d.Id != 0)
             {
-                string origem;
                 bool contabilizado;
                 await using (var q = new NpgsqlCommand("""
-                    SELECT d.origem, COALESCE(l.status = 'EFETIVADO', FALSE)
+                    SELECT COALESCE(l.status = 'EFETIVADO', FALSE)
                       FROM fiscal.documento d LEFT JOIN contabil.lancamento l ON l.id = d.lancamento_id
                      WHERE d.id = @d AND d.empresa_id = @e FOR UPDATE OF d
                     """, con, tx).Com("d", d.Id).Com("e", empresaId))
                 await using (var r = await q.ExecuteReaderAsync(ct))
                 {
                     if (!await r.ReadAsync(ct)) throw new ViolacaoRegraException("Documento não encontrado.");
-                    (origem, contabilizado) = (r.GetString(0), r.GetBoolean(1));
+                    contabilizado = r.GetBoolean(0);
                 }
-                if (origem != "DIGITADO") throw new ViolacaoRegraException("Somente notas digitadas podem ser alteradas; documentos importados de XML não são editáveis.");
                 if (contabilizado) throw new ViolacaoRegraException("A nota está contabilizada: desfaça a contabilização para alterá-la.");
             }
 
@@ -121,7 +119,7 @@ public sealed class RepositorioDigitacao(NpgsqlDataSource ds) : IRepositorioDigi
                   RETURNING id
                   """
                 : """
-                  UPDATE fiscal.documento SET modelo = @mod, chave_acesso = @chave, tipo_operacao = @op, numero = @num, serie = @serie, data_emissao = @emi,
+                  UPDATE fiscal.documento SET modelo = @mod, chave_acesso = COALESCE(@chave, chave_acesso), tipo_operacao = @op, numero = @num, serie = @serie, data_emissao = @emi,
                       data_entrada_saida = @es, natureza_operacao = @nat, emitente_documento = @ed, emitente_nome = @en, emitente_uf = @eu,
                       destinatario_documento = @dd, destinatario_nome = @dn, destinatario_uf = @du, participante_id = @part,
                       valor_produtos = @vprod, valor_desconto = @vdesc, valor_frete = @vfrete, valor_seguro = @vseg, valor_outras = @voutras, valor_total = @vtotal,

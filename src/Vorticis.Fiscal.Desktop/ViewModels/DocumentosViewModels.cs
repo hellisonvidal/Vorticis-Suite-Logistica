@@ -188,8 +188,10 @@ public partial class ImportacaoXmlViewModel(IContexto contexto) : ModuloViewMode
     }
 }
 
-public sealed record DocumentoLinha(DocumentoFiscal Documento)
+public sealed partial class DocumentoLinha(DocumentoFiscal documento) : ObservableObject
 {
+    public DocumentoFiscal Documento { get; } = documento;
+    [ObservableProperty] private bool _marcada;
     public long Id => Documento.Id;
     public string Data => Documento.DataLivro.ToString("dd/MM/yyyy");
     public string Modelo => Documento.Modelo.Rotulo();
@@ -430,5 +432,22 @@ internal static class ExclusaoNotas
                 "Desfazer contabilização e excluir", "Cancelar")
             : await contexto.ConfirmarAsync("Excluir nota", $"Excluir a nota {nota.Modelo} {nota.Numero}, {origem}?", "Excluir", "Cancelar");
         return confirmou ? await app.Fiscal().Contabilizacao.ExcluirDocumentosAsync(empresa, [nota.Id], contabilizada, usuario) : null;
+    }
+
+    /// <summary>Exclui várias notas selecionadas em lote (estornando contabilização com confirmação quando houver notas contabilizadas).</summary>
+    public static async Task<Resultado<int>?> ExcluirLoteAsync(IContexto contexto, VorticisApp app, long empresa, long usuario, IReadOnlyList<DocumentoLinha> notas)
+    {
+        if (notas.Count == 0) return null;
+        if (notas.Count == 1) return await ExcluirAsync(contexto, app, empresa, usuario, notas[0]);
+        var contabilizadas = notas.Count(n => n.Documento.Contabilizado);
+        var confirmou = contabilizadas > 0
+            ? await contexto.ConfirmarAsync("Desfazer contabilização e excluir em lote",
+                $"Excluir {notas.Count} nota(s) selecionada(s)? {contabilizadas} delas está(ão) contabilizada(s): os lançamentos contábeis serão estornados e todas as notas selecionadas (e seus XMLs) serão excluídas. Continuar?",
+                "Desfazer contabilização e excluir", "Cancelar")
+            : await contexto.ConfirmarAsync("Excluir notas em lote",
+                $"Excluir as {notas.Count} nota(s) selecionada(s) (inclusive os XMLs das notas importadas)?", "Excluir todas", "Cancelar");
+        return confirmou
+            ? await app.Fiscal().Contabilizacao.ExcluirDocumentosAsync(empresa, [.. notas.Select(n => n.Id)], contabilizadas > 0, usuario)
+            : null;
     }
 }

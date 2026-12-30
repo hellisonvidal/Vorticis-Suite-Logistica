@@ -313,8 +313,8 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     private TotaisDocumento _retencoes = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0);
 
     public bool PodeManter => Contexto.Pode(Permissao.FiscalDocumentosImportar);
-    /// <summary>Dados da nota (cabeçalho, itens, valores): só nas notas digitadas e não contabilizadas. Nas importadas, o XML original é imutável.</summary>
-    public bool PodeEditar => PodeManter && !Contabilizado && !Importada;
+    /// <summary>Dados da nota (cabeçalho, itens, valores e duplicatas): editáveis em notas digitadas e importadas não contabilizadas.</summary>
+    public bool PodeEditar => PodeManter && !Contabilizado;
     /// <summary>Escrituração (CFOP de entrada, centro de custo, produto vinculado, contas, observações): também nas importadas, se não contabilizadas.</summary>
     public bool PodeEditarEscrituracao => PodeManter && !Contabilizado;
     public bool PodeEditarDigitada => PodeEditar;
@@ -323,9 +323,9 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     /// <summary>Importar XML ou chave dentro do pop-up: só numa nota nova, ainda não gravada.</summary>
     public bool PodeImportarNoLancamento => PodeManter && _documentoId == 0 && !Importada;
 
-    /// <summary>Por que os campos estão bloqueados (aviso no topo); vazio quando a nota pode ser digitada.</summary>
+    /// <summary>Por que os campos estão bloqueados (aviso no topo); vazio quando a nota pode ser editada.</summary>
     public string MotivoSomenteLeitura => !PodeManter
-        ? "Seu perfil nesta empresa só permite consultar notas. Para digitar ou importar, o administrador precisa liberar a permissão " +
+        ? "Seu perfil nesta empresa só permite consultar notas. Para digitar ou alterar, o administrador precisa liberar a permissão " +
           "\"Importar XML e digitar notas fiscais\" no seu perfil (Configurações › Usuários › Perfis)."
         : Contabilizado ? "Esta nota está contabilizada: para alterar, desfaça a contabilização. Para lançar outra nota, clique em \"Nova nota\"."
         : "";
@@ -334,10 +334,16 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     // Importação individual pela chave de acesso (SEFAZ, Ambiente Nacional, com o certificado da empresa)
     [ObservableProperty] private string _chaveImportacao = "";
     [ObservableProperty] private bool _podeManifestar;
-    public bool MostraGravarNota => !Importada;
-    public string AvisoImportada => "Nota importada de XML: os dados do XML original (valores, chave de acesso, participante e itens) não podem ser alterados. " +
-                                    "Você pode editar a escrituração (CFOP de entrada, centro de custo, produto vinculado, contas e observações) e os tributos dos itens (aba Tributos).";
+    [ObservableProperty] private bool _selecionarTodas;
+    public bool MostraGravarNota => !Contabilizado;
+    public string AvisoImportada => "Nota importada de XML: você pode alterar os lançamentos (valores, descontos/despesas, tributos, duplicatas e escrituração). " +
+                                    "Ao clicar em \"Gravar nota\", o Contas a pagar acompanha automaticamente as alterações.";
     public bool MostraCentro => UsaCentroCusto;
+
+    partial void OnSelecionarTodasChanged(bool value)
+    {
+        foreach (var item in Lista) item.Marcada = value;
+    }
 
     partial void OnUsaCentroCustoChanged(bool value) => OnPropertyChanged(nameof(MostraCentro));
 
@@ -532,11 +538,37 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         }
         for (var i = 0; i < rateados.Count; i++) Itens[i] = Linha(rateados[i]);
         AtualizarTotais(sincronizarAcessorios: true);
+        var novoTotal = CalcularTotais().Total;
+        var ajustouParcelas = ReajustarParcelasAoTotal(novoTotal);
         if (notificar)
         {
-            var novoTotal = CalcularTotais().Total;
             Mensagem = $"Valores acessórios aplicados à nota. Novo total: {Numeros.Moeda(novoTotal)}."
-                     + (Parcelas.Count > 0 ? " Clique em Gerar parcelas ou Gerar pela forma para atualizar os valores das duplicatas." : "");
+                     + (ajustouParcelas ? " As parcelas do Contas a pagar foram ajustadas automaticamente." : "");
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Reajusta proporcionalmente os valores das parcelas em aberto quando o valor total da nota é alterado
+    /// (preservando os vencimentos e números; a última parcela absorve a diferença de arredondamento).
+    /// </summary>
+    private bool ReajustarParcelasAoTotal(decimal novoTotal)
+    {
+        if (Parcelas.Count == 0 || novoTotal <= 0) return false;
+        var somaAtual = Parcelas.Sum(p => p.Valor);
+        if (Math.Abs(somaAtual - novoTotal) <= 0.01m) return false;
+        if (Parcelas.Any(p => !string.IsNullOrWhiteSpace(p.Situacao) && !p.Situacao.Equals("Aberta", StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        var acumulado = 0m;
+        for (var i = 0; i < Parcelas.Count; i++)
+        {
+            var p = Parcelas[i];
+            var novoValor = i == Parcelas.Count - 1
+                ? Dinheiro.Arredondar(novoTotal - acumulado)
+                : Dinheiro.Arredondar(somaAtual > 0 ? novoTotal * (p.Valor / somaAtual) : novoTotal / Parcelas.Count);
+            if (i < Parcelas.Count - 1) acumulado += novoValor;
+            Parcelas[i] = p with { Valor = novoValor };
         }
         return true;
     }
@@ -681,7 +713,6 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
     [RelayCommand]
     private Task SalvarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
     {
-        if (Importada) { Erros.Add("Nota importada de XML: use \"Gravar escrituração\" (os dados do XML não podem ser alterados)."); return; }
         if (string.IsNullOrWhiteSpace(Participante)) { Erros.Add($"Informe o {RotuloParticipante.ToLowerInvariant()}."); return; }
         if (!AplicarAcessoriosNosItens(notificar: false)) return;
         var part = await ResolverParticipanteAsync(app, empresa, usuario);
@@ -690,6 +721,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         var notaNova = _documentoId == 0;
         var totais = CalcularTotais();
         if (Numeros.LerValor(TotalInformado) is { } informado) totais = totais with { Total = informado };   // total conferido com a soma dos itens
+        ReajustarParcelasAoTotal(totais.Total);
         var doc = new DocumentoDigitado(_documentoId, Operacao, ModelosValores[Math.Clamp(Modelo, 0, 2)], Serie, Numero, Chave, Data(Emissao, default), Data(DataLivro, default),
             Natureza, _participanteId, CentroDocumento?.Id, totais, Itens.Select(i => i.Item).ToList(),
             Observacoes: Texto(Observacoes), ContaDebito: Texto(ContaDebito), ContaCredito: Texto(ContaCredito),
@@ -953,8 +985,7 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         if (Selecionada is not { } s) return;
         await CarregarDocumentoAsync(s.Id);   // recarrega do banco, descartando alterações não gravadas
         if (Contabilizado) Mensagem = "Nota contabilizada: para alterar, desfaça a contabilização (ou use \"Desfazer contabilização e excluir\").";
-        else if (Importada) Mensagem = "Nota importada: edite a escrituração abaixo (os dados do XML são somente leitura) e clique em \"Gravar escrituração\".";
-        else Mensagem = "Altere os dados da nota e clique em \"Gravar nota\".";
+        else Mensagem = "Altere os dados da nota (inclusive valores, tributos e duplicatas) e clique em \"Gravar nota\".";
     }, Permissao.FiscalDocumentosConsultar);
 
     [RelayCommand(CanExecute = nameof(TemSelecionada))]
@@ -968,6 +999,22 @@ public abstract partial class DigitacaoDocumentoViewModel(IContexto contexto) : 
         Novo();
         DigitacaoAberta = false;
         Mensagem = "Nota excluída.";
+    }, Permissao.FiscalDocumentosImportar);
+
+    [RelayCommand]
+    private Task ExcluirLoteAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        var marcadas = Lista.Where(x => x.Marcada).ToList();
+        if (marcadas.Count == 0 && Selecionada is { } unica) marcadas.Add(unica);
+        if (marcadas.Count == 0) { Erros.Add("Marque uma ou mais notas na lista (ou selecione uma nota) para excluir."); return; }
+        var r = await ExclusaoNotas.ExcluirLoteAsync(Contexto, app, empresa, usuario, marcadas);
+        if (r is null) return;
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        foreach (var item in marcadas) Lista.Remove(item);
+        SelecionarTodas = false;
+        Novo();
+        DigitacaoAberta = false;
+        Mensagem = $"{r.Valor} nota(s) excluída(s).";
     }, Permissao.FiscalDocumentosImportar);
 
     private bool TemSelecionada() => Selecionada is not null;

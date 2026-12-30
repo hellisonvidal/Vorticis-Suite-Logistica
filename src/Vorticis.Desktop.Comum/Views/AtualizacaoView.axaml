@@ -8,9 +8,12 @@
       <TextBlock Text="{Binding VersaoAtual, StringFormat='Versão instalada atualmente: {0}'}" FontWeight="SemiBold" />
       <TextBlock Text="{Binding Situacao}" TextWrapping="Wrap" Foreground="#334155" />
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Verificar atualizações" Classes="accent" Command="{Binding VerificarCommand}" />
-        <Button Content="Baixar e instalar atualização" Command="{Binding BaixarEInstalarCommand}" IsEnabled="{Binding HaNovaVersao}" />
-        <Button Content="Abrir página de versões" Command="{Binding AbrirPaginaCommand}" />
+        <Button Content="Verificar atualizações" Command="{Binding VerificarCommand}" IsEnabled="{Binding !Baixando}" />
+        <Button Content="Atualizar agora" Classes="accent" Command="{Binding BaixarEInstalarCommand}" IsEnabled="{Binding PodeAtualizar}" />
+      </StackPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding Baixando}">
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding PercentualDownload}" Height="16" />
+        <TextBlock Text="{Binding AndamentoDownload}" FontSize="12" Foreground="#1F3A5F" />
       </StackPanel>
       <TextBlock Text="Novidades da versão" FontWeight="SemiBold" Margin="0,6,0,0" />
     </StackPanel>

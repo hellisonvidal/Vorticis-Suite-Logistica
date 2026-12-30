@@ -285,15 +285,12 @@ public class LancamentosNotasTests(BancoDeTeste db) : IClassFixture<BancoDeTeste
             await vmSaida.ConsultarCommand.ExecuteAsync(null);
             Assert.Equal("802", Assert.Single(vmSaida.Lista).Numero);
 
-            // selecionar abre a nota: dados do XML bloqueados, escrituração liberada
+            // selecionar abre a nota: lançamentos e escrituração liberados enquanto não contabilizada
             await Aguardar(() => vm.Selecionada is not null && vm.Importada && vm.Itens.Count == 1, ct);
-            Assert.False(vm.PodeEditar);
+            Assert.True(vm.PodeEditar);
             Assert.True(vm.PodeEditarEscrituracao);
-            Assert.Contains("não podem ser alterados", vm.AvisoImportada);
+            Assert.Contains("Contas a pagar", vm.AvisoImportada);
             Assert.Equal("5102", vm.Itens[0].Cfop);
-
-            vm.SalvarCommand.Execute(null);
-            await Aguardar(() => vm.Erros.Any(e => e.Contains("Gravar escrituração")), ct);
 
             // escrituração: CFOP de entrada, observação e contas
             vm.ItemSelecionado = vm.Itens[0];
@@ -378,7 +375,7 @@ public class LancamentosNotasTests(BancoDeTeste db) : IClassFixture<BancoDeTeste
         Assert.True(vm.EditarCommand.CanExecute(null));
         await vm.EditarCommand.ExecuteAsync(null);
         Assert.True(vm.Importada);
-        Assert.Contains("somente leitura", vm.Mensagem);
+        Assert.Contains("Gravar nota", vm.Mensagem);
         await vm.ExcluirCommand.ExecuteAsync(null);
         Assert.Empty(vm.Lista);
         Assert.Equal("Nota excluída.", vm.Mensagem);

@@ -99,6 +99,21 @@ public static class LeitorXmlFiscal
             Num(Valor(totais, "vIPI")), Num(Valor(totais, "vPIS")), Num(Valor(totais, "vCOFINS")), 0m, false,
             Num(Valor(ret, "vRetPIS")), Num(Valor(ret, "vRetCOFINS")), Num(Valor(ret, "vRetCSLL")), Num(Valor(ret, "vIRRF")), Num(Valor(ret, "vRetPrev")));
 
+        // Se o XML informar desconto/frete/seguro/outras apenas no cabeçalho ICMSTot (itens zerados), rateia nos itens para manter coerência nos campos e duplicatas.
+        if (itens.Count > 0
+            && ((total.Desconto > 0 && itens.Sum(i => i.Desconto) == 0)
+             || (total.Frete > 0 && itens.Sum(i => i.Frete) == 0)
+             || (total.Seguro > 0 && itens.Sum(i => i.Seguro) == 0)
+             || (total.Outras > 0 && itens.Sum(i => i.Outras) == 0)))
+        {
+            itens = [.. CalculadoraNota.RatearAcessorios(
+                itens,
+                itens.Sum(i => i.Desconto) > 0 ? itens.Sum(i => i.Desconto) : total.Desconto,
+                itens.Sum(i => i.Frete) > 0 ? itens.Sum(i => i.Frete) : total.Frete,
+                itens.Sum(i => i.Seguro) > 0 ? itens.Sum(i => i.Seguro) : total.Seguro,
+                itens.Sum(i => i.Outras) > 0 ? itens.Sum(i => i.Outras) : total.Outras)];
+        }
+
         return new LeituraDocumento(new DocumentoLido(
             modelo, chave, (Valor(ide, "nNF") ?? "").Trim(), (Valor(ide, "serie") ?? "").Trim(), emissao,
             Data(Valor(ide, "dhSaiEnt") ?? Valor(ide, "dSaiEnt")), Valor(ide, "natOp"), situacao,
