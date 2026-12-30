@@ -359,7 +359,7 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
         }
         return
         [
-            ItemMenu.Submenu("_Cadastros", [.. cadastros]),
+            .. (Modulo.MenuCadastrosNaBarra ? new[] { ItemMenu.Submenu("_Cadastros", [.. cadastros]) } : []),
             .. menusModulo,
             .. (Modulo.MenuConfiguracoesNaBarra ? new[] { ItemMenu.Submenu("Con_figurações", [.. MenuConfiguracoes()]) } : []),
             ItemMenu.Submenu("_Ajuda", [.. ajuda]),

@@ -477,47 +477,79 @@ public sealed class ModuloContabilidade() : ModuloLogistica(Contabil)
 }
 
 /// <summary>
-/// Configurações: configurações globais, emissão eletrônica, integrações, atualização do sistema e amarração contábil/fiscal entre os módulos.
-/// Os cadastros operacionais (clientes, fornecedores, veículos, motoristas, produtos, etc.) continuam dentro de cada módulo.
+/// Configurações: centraliza as configurações de cada módulo (Frotas, Transporte, Faturamento, Compras, Financeiro, Gestão e Contabilidade),
+/// além de Sistema, Relatórios e Ajuda. Os cadastros operacionais continuam dentro de cada módulo.
 /// </summary>
-public sealed class ModuloConfiguracoes() : ModuloLogistica(Frota, Gerencial, Fiscal, Contabil)
+public sealed class ModuloConfiguracoes() : ModuloLogistica(Frota, Gerencial, Fiscal, Contabil), IModuloDesktop
 {
     protected override IReadOnlyList<(string Titulo, IModuloDesktop Parte)> AbasParametros =>
         [("Frota e transporte", Frota), ("Faturamento e fiscal", Fiscal), ("Gerencial e financeiro", Gerencial), ("Contábil", Contabil)];
 
     public override string NomeCurto => "Configurações";
-    public override string Subtitulo => "Configurações, emissão eletrônica, integrações, atualização e amarração entre módulos";
+    public override string Subtitulo => "Configurações por módulo, emissão eletrônica, integrações, atualização e sistema";
     public override string CorDestaque => "#475569";
     public override string CorBarra => "#1E293B";
     public override string Icone => IconesModulos.Administracao;
+
+    bool IModuloDesktop.MenuCadastrosNaBarra => false;
 
     public override IReadOnlyList<ItemMenu> ItensCadastros => [];
 
     public override IReadOnlyList<ItemMenu> Menus =>
     [
-        ItemMenu.Submenu("_Amarração",
+        ItemMenu.Submenu("_Frotas",
         [
-            ItemMenu.Tela("Parâmetros dos módulos", TelasComuns.Parametros),
+            ItemMenu.Tela("Parâmetros de frota e manutenção", Chave(Frota, TelasComuns.Parametros)),
+            .. De(Frota, ItemMenu.Tela("Layouts de arquivo de pedágio", T.LayoutsPedagio)),
+            ItemMenu.Separador,
+            ItemMenu.Tela("Central operacional (Pneus, Consumo e Acertos)", CentralOperacionalViewModel.ChaveTela),
+        ]),
+        ItemMenu.Submenu("_Transporte",
+        [
+            ItemMenu.Tela("Parâmetros de transporte", Chave(Frota, TelasComuns.Parametros)),
+            ItemMenu.Tela("Parâmetros de emissão (CT-e e MDF-e)", TelasComuns.EmissaoFiscal),
+            ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados),
+        ]),
+        ItemMenu.Submenu("F_aturamento",
+        [
+            ItemMenu.Tela("Parâmetros de faturamento e fiscal", Chave(Fiscal, TelasComuns.Parametros)),
+            ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal),
+            ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados),
             ItemMenu.Separador,
             .. De(Fiscal,
                 ItemMenu.Tela("Regras fiscais (CFOP)", Ft.RegrasFiscais),
                 ItemMenu.Tela("Regras de contabilização", Ft.RegrasContabilizacao),
                 ItemMenu.Tela("Contabilizar notas fiscais", Ft.ContabilizarNotas).SoCom(F.ModuloFiscal.RecursoContabilizacaoLote),
                 ItemMenu.Tela("Contas dos tributos (provisões)", Ft.ContasTributos)),
-            ItemMenu.Separador,
+        ]),
+        ItemMenu.Submenu("C_ompras",
+        [
+            ItemMenu.Tela("Parâmetros de compras e estoque", Chave(Gerencial, TelasComuns.Parametros)),
+            .. De(Fiscal,
+                ItemMenu.Tela("Regras fiscais (CFOP)", Ft.RegrasFiscais),
+                ItemMenu.Tela("Regras de contabilização", Ft.RegrasContabilizacao)),
+        ]),
+        ItemMenu.Submenu("F_inanceiro",
+        [
+            ItemMenu.Tela("Parâmetros financeiros", Chave(Gerencial, TelasComuns.Parametros)),
+            ItemMenu.Tela("Central operacional (Bancário CNAB, Pix e OFX)", CentralOperacionalViewModel.ChaveTela),
+        ]),
+        ItemMenu.Submenu("_Gestão",
+        [
+            ItemMenu.Tela("Parâmetros gerenciais", Chave(Gerencial, TelasComuns.Parametros)),
+            ItemMenu.Tela("Central operacional (BI e Alertas)", CentralOperacionalViewModel.ChaveTela),
+            ItemMenu.Tela("Integração por API", TelasComuns.Api),
+        ]),
+        ItemMenu.Submenu("Con_tabilidade",
+        [
+            ItemMenu.Tela("Parâmetros contábeis", Chave(Contabil, TelasComuns.Parametros)),
             .. De(Contabil, ItemMenu.Tela("Plano de contas", C.ViewModels.Telas.PlanoContas)),
             ItemMenu.Tela("Contabilização em lote", TelasComuns.ContabilizacaoLote).SoCom(MainViewModelBase.RecursoContabilizacaoLote),
         ]),
-        ItemMenu.Submenu("_Emissão e integrações",
-        [
-            ItemMenu.Tela("Parâmetros de emissão (NF-e, NFS-e e CT-e)", TelasComuns.EmissaoFiscal),
-            ItemMenu.Tela("Certificados digitais", TelasComuns.Certificados),
-            ItemMenu.Separador,
-            ItemMenu.Tela("Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", CentralOperacionalViewModel.ChaveTela),
-            ItemMenu.Tela("Integração por API", TelasComuns.Api),
-        ]),
         ItemMenu.Submenu("_Sistema",
         [
+            ItemMenu.Tela("Parâmetros consolidados e menus", TelasComuns.Parametros),
+            ItemMenu.Separador,
             ItemMenu.Tela("Usuários", TelasComuns.Usuarios),
             ItemMenu.Tela("Perfis de acesso", TelasComuns.Perfis),
             ItemMenu.Separador,

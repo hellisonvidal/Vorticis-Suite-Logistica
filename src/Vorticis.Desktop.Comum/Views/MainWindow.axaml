@@ -45,7 +45,7 @@
     <!-- A cor da barra e a faixa de destaque identificam o módulo (IModuloDesktop.CorBarra / CorDestaque); o nome dele fica só no título -->
     <Border DockPanel.Dock="Top" BorderBrush="{Binding PincelDestaque}" BorderThickness="0,0,0,4" IsVisible="{Binding Logado}">
     <Border Background="{Binding PincelBarra}" Padding="4,0,8,0">
-      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
         <!-- Os itens vêm do módulo (IModuloDesktop.Menus) e são montados em MainWindow.axaml.cs -->
         <Menu Name="MenuPrincipal" Grid.Column="1" />
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -62,8 +62,6 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </StackPanel>
-        <TextBlock Grid.Column="4" Text="{Binding UsuarioRotulo}" Foreground="#E3E8F2" FontSize="12"
-                   VerticalAlignment="Center" Margin="12,0,0,0" />
       </Grid>
     </Border>
     </Border>

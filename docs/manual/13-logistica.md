@@ -11,7 +11,7 @@ O **Vorticis Suite Logística** é o programa da transportadora. Ele reúne **oi
 | **Financeiro** | carteira, verde | Contas bancárias e formas de pagamento; *Contas*: contas a receber, [consórcios e financiamentos](15-financiamentos.md) e conciliação bancária; *Imobilizado*: [bens financiados e consorciados](15-financiamentos.md#bens-financiados-e-consorciados), cadastro de bens e depreciação; *Monitores*: monitor de cobranças; relatórios, gráficos e o [BI do financeiro](#bi-indicadores) | [Gerencial](10-gerencial.md) |
 | **Gestão** | gráfico de barras, rosa | *Painel*: Painel do empresário, Painel da frota e **Dashboards com gráficos** (rentabilidade, BI e gráficos por área); *Relatórios* organizados por tipo em submenus (*Relatórios por módulo*, *Gráficos* e *BI – indicadores*) | [Gestão](#gestao-relatorios-de-todos-os-modulos) |
 | **Contabilidade** | calculadora, índigo | Plano de contas, históricos, centros de custo e filiais; lançamentos, fechamentos, imobilizado, consultas, integrações (SPED) e os relatórios e gráficos contábeis | [Contábil](03-contabil.md) |
-| **Configurações** | engrenagem, grafite | Centraliza todas as configurações e a amarração entre módulos: *Amarração* (parâmetros dos módulos, regras fiscais, regras de contabilização, contas dos tributos, plano de contas), *Emissão e integrações* (parâmetros de emissão NF-e/NFS-e/CT-e, certificados digitais, Central operacional, API), *Sistema* (usuários, perfis, conexão com o banco, backup, configurações gerais e **atualizar sistema**) | [Configurações](#modulo-configuracoes) |
+| **Configurações** | engrenagem, grafite | Centraliza as configurações organizadas por módulo (**Frotas**, **Transporte**, **Faturamento**, **Compras**, **Financeiro**, **Gestão** e **Contabilidade**), além de **Sistema** (parâmetros consolidados, usuários, perfis, conexão, backup, configurações gerais e atualizar sistema), **Relatórios** e **Ajuda** | [Configurações](#modulo-configuracoes) |
 
 Todos os módulos têm, em volta dos seus menus, os menus comuns: **Cadastros** (com clientes, fornecedores, os cadastros do módulo e os **Parâmetros**) e **Ajuda** (com manual, verificação de atualizações e *Sair*). As configurações globais ficam centralizadas no módulo **Configurações**, sem repetir o menu *Configurações* na barra de cada módulo. O cadastro **Transportadoras** fica só no módulo **Frotas** (*Cadastros › Transportadoras*); nos demais módulos a transportadora é só escolhida no alto da tela, e a escolhida continua a mesma ao trocar de módulo.
 
@@ -159,12 +159,18 @@ Os relatórios são os mesmos dos outros módulos (mesmos filtros, PDF e Excel) 
 
 ## Módulo Configurações
 
-O módulo **Configurações** centraliza todas as configurações globais e a amarração contábil/fiscal entre os módulos, eliminando o menu *Configurações* repetido na barra dos demais módulos e mantendo os **cadastros operacionais** (clientes, fornecedores, transportadoras, veículos, motoristas, produtos, tabelas de frete e rotas) dentro de cada módulo operacional:
+O módulo **Configurações** centraliza as configurações de todos os módulos, organizadas em menus correspondentes a cada área (sem menu *Cadastros* nem menu *Configurações* repetido na barra, mantendo os cadastros operacionais dentro de cada módulo):
 
-- **Amarração:** *Parâmetros dos módulos* (abas de Frota/Transporte, Faturamento/Fiscal, Gerencial/Financeiro e Contábil), *Regras fiscais (CFOP)*, *Regras de contabilização*, *Contabilizar notas fiscais*, *Contas dos tributos*, *Plano de contas* e *Contabilização em lote*.
-- **Emissão e integrações:** *Parâmetros de emissão (NF-e, NFS-e e CT-e)*, *Certificados digitais*, *Central operacional* e *Integração por API*.
-- **Sistema:** *Usuários*, *Perfis de acesso*, *Conexão com o banco de dados*, *Backup e restauração*, *Configurações gerais* e *Atualizar sistema*.
+- **Frotas:** *Parâmetros de frota e manutenção*, *Layouts de arquivo de pedágio* e *Central operacional (Pneus, Consumo e Acertos)*.
+- **Transporte:** *Parâmetros de transporte*, *Parâmetros de emissão (CT-e e MDF-e)* e *Certificados digitais*.
+- **Faturamento:** *Parâmetros de faturamento e fiscal*, *Parâmetros de emissão (NF-e, NFS-e e CT-e)*, *Certificados digitais*, *Regras fiscais (CFOP)*, *Regras de contabilização*, *Contabilizar notas fiscais* e *Contas dos tributos (provisões)*.
+- **Compras:** *Parâmetros de compras e estoque*, *Regras fiscais (CFOP)* e *Regras de contabilização*.
+- **Financeiro:** *Parâmetros financeiros* e *Central operacional (Bancário CNAB, Pix e OFX)*.
+- **Gestão:** *Parâmetros gerenciais*, *Central operacional (BI e Alertas)* e *Integração por API*.
+- **Contabilidade:** *Parâmetros contábeis*, *Plano de contas* e *Contabilização em lote*.
+- **Sistema:** *Parâmetros consolidados e menus*, *Usuários*, *Perfis de acesso*, *Conexão com o banco de dados*, *Backup e restauração*, *Configurações gerais* e *Atualizar sistema*.
 - **Relatórios:** *Consulta de lançamentos* e *Saldos de contas* para conferência das amarrações.
+- **Ajuda:** manual, verificação de atualizações, licença, sobre e *Sair*.
 
 ## Quem pode usar cada área
 

@@ -50,8 +50,7 @@ public class ParametrosMenusLoteTests(SessaoHeadless headless, Vorticis.Infra.Te
         foreach (var m in ModuloLogistica.Todos())
         {
             var modulo = new MainViewModel(m);
-            var cadastros = modulo.Menus[0].Filhos!;
-            Assert.Single(cadastros, i => i.Titulo == "Parâmetros" && i.Chave == TelasComuns.Parametros);
+            Assert.Single(Folhas(modulo.Menus), i => i.Chave == TelasComuns.Parametros);
             var abasModulo = Assert.IsType<ParametrosAbasViewModel>(modulo.ViewModelDaTela(TelasComuns.Parametros));
             Assert.Equal(esperado[m.NomeCurto], abasModulo.Abas.Select(a => a.Titulo));
             Assert.IsType<PreferenciasMenuViewModel>(abasModulo.Abas[^1].Conteudo);

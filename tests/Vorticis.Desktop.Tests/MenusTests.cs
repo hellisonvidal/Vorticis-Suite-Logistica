@@ -150,8 +150,10 @@ public class MenusTests
                                  .. Vorticis.Logistica.Desktop.ModuloLogistica.Todos().Select(m => new Vorticis.Logistica.Desktop.MainViewModel(m))];
         foreach (var vm in modulos)
         {
-            var cadastros = vm.Menus[0];
-            Assert.Contains(cadastros.Filhos!, i => i.Titulo == "Parâmetros" && i.Chave == TelasComuns.Parametros);
+            if (vm.Modulo.MenuCadastrosNaBarra)
+                Assert.Contains(vm.Menus[0].Filhos!, i => i.Titulo == "Parâmetros" && i.Chave == TelasComuns.Parametros);
+            else
+                Assert.Contains(vm.Menus.Single(m => m.Titulo.Replace("_", "") == "Sistema").Filhos!, i => i.Chave == TelasComuns.Parametros);
             Assert.True(vm.ConheceTela(TelasComuns.Parametros));
         }
     }

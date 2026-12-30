@@ -49,6 +49,9 @@ public interface IModuloDesktop
     /// <summary>Mostra o menu Configurações na barra superior. A Suite Logística desliga isso porque possui o módulo dedicado Configurações.</summary>
     bool MenuConfiguracoesNaBarra => true;
 
+    /// <summary>Mostra o menu Cadastros na barra superior. O módulo Configurações desliga isso para exibir apenas os menus dos módulos, Sistema, Relatórios e Ajuda.</summary>
+    bool MenuCadastrosNaBarra => true;
+
     /// <summary>Mostra Clientes e Fornecedores no menu Cadastros (a Folha não usa esses cadastros).</summary>
     bool UsaClientesFornecedores => true;
 

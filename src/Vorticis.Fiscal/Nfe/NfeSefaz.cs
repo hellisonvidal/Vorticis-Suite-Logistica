@@ -418,7 +418,7 @@ public static class GeradorNfeSefaz
             E("indFinal", contribuinteDest ? "0" : "1"),
             E("indPres", "1"),
             E("procEmi", "0"),
-            E("verProc", "Vorticis 0.9"));
+            E("verProc", "Vorticis 0.10"));
 
         if (d.TipoEmissao is EndpointsNfeSefaz.ContingenciaSvcAn or EndpointsNfeSefaz.ContingenciaSvcRs)
         {

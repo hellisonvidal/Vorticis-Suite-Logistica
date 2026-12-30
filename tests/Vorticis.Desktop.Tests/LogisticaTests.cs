@@ -35,7 +35,10 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         foreach (var vm in todos)
         {
             // menus do casco em volta dos do módulo (sem menu Configurações repetido na barra); toda função habilitada abre uma tela conhecida; Folha fora
-            Assert.Equal("_Cadastros", vm.Menus[0].Titulo);
+            if (vm.Modulo.MenuCadastrosNaBarra)
+                Assert.Equal("_Cadastros", vm.Menus[0].Titulo);
+            else
+                Assert.DoesNotContain(vm.Menus, m => m.Titulo == "_Cadastros");
             Assert.Equal("_Ajuda", vm.Menus[^1].Titulo);
             Assert.DoesNotContain(vm.Menus, m => m.Titulo == "Con_figurações");
             Assert.Equal("_Relatórios", vm.Menus[^2].Titulo);
@@ -45,11 +48,12 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
             Assert.All(itens.Where(i => i.Habilitado && i.Chave is not null && i.Chave != TelasComuns.Sair), i => Assert.True(vm.ConheceTela(i.Chave!), $"{vm.Modulo.NomeCurto}: {i.Titulo}"));
             Assert.DoesNotContain(vm.ChavesDeTelas, c => c.StartsWith("folha.") || c.StartsWith("VorticisFolha:"));
             Assert.False(vm.Modulo.UsaCalendarioObrigacoes);
-            Assert.DoesNotContain(vm.Menus[0].Filhos!, i => i.Chave == TelasComuns.Contabilidade);   // contadores só no cadastro da transportadora
+            if (vm.Modulo.MenuCadastrosNaBarra)
+                Assert.DoesNotContain(vm.Menus[0].Filhos!, i => i.Chave == TelasComuns.Contabilidade);   // contadores só no cadastro da transportadora
             Assert.Equal(vm.Atalhos.Count, vm.Atalhos.Select(a => a.Gesto).Distinct().Count());
             Assert.All(vm.Atalhos.Where(a => a.Chave is not null), a => Assert.Contains(a.Chave!, Chaves(vm).Append(TelasComuns.ManualContextual)));
         }
-        static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(1).SkipLast(1).Select(Sem)];
+        static string[] Menus(MainViewModel vm) => [.. vm.Menus.Skip(vm.Modulo.MenuCadastrosNaBarra ? 1 : 0).SkipLast(1).Select(Sem)];
         Assert.Equal(["Operação", "Manutenção", "Monitores", "Relatórios"], Menus(todos[0]));
         Assert.Equal(["Operação", "Coletas", "Relatórios"], Menus(todos[1]));
         Assert.Equal(["Agenda de coletas", "Ordens de coleta"], todos[1].Menus.Single(m => Sem(m) == "Coletas").Filhos!.Select(i => i.Titulo));
@@ -62,7 +66,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
         Assert.Equal(["Painel", "Relatórios"], Menus(todos[5]));
         Assert.Contains("Lançamentos", Menus(todos[6]));
-        Assert.Equal(["Amarração", "Emissão e integrações", "Sistema", "Relatórios"], Menus(todos[7]));
+        Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Sistema", "Relatórios"], Menus(todos[7]));
         Assert.Empty(todos[7].Modulo.ItensCadastros);   // cadastros ficam dentro dos módulos operacionais
         // a Manutenção virou menu do Frotas, com as ordens, a autorização e os cadastros de planos e de peças
         Assert.Equal(["Ordens de serviço", "Autorização de serviços", "-", "Planos de manutenção", "Peças e serviços"],
@@ -74,8 +78,9 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                       "Pedidos de venda", "Notas fiscais de saída", "Emissão de NF-e (SEFAZ)",
                       "NFS-e – Notas fiscais de serviço", "Emissão de NFS-e (Emissor Nacional)"],
                      todos[2].Menus.Single(m => Sem(m) == "Faturamento").Filhos!.Select(i => i.Titulo));
-        // os parâmetros de emissão e a atualização ficam centralizados no módulo Configurações (sem menu Configurações repetido nos demais)
-        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Emissão e integrações").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
+        // os parâmetros de emissão e a atualização ficam centralizados no módulo Configurações (por módulo + Sistema)
+        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Faturamento").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
+        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Transporte").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
         Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Sistema").Filhos!, i => i.Chave == TelasComuns.Atualizacao);
         Assert.All(todos, vm => Assert.IsType<ParametrosEmissaoLogisticaViewModel>(vm.ViewModelDaTela(TelasComuns.EmissaoFiscal)));
         // Compras: compras, estoque e o financeiro das compras (contas a pagar)
@@ -86,8 +91,8 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
                      todos[4].Menus.Single(m => m.Titulo == "_Contas").Filhos!.Select(f => f.Titulo));
         Assert.Equal(["Bens financiados e consorciados", "-", "Cadastro de bens", "Cálculo e lançamento da depreciação"],
                      todos[4].Menus.Single(m => m.Titulo == "_Imobilizado").Filhos!.Select(f => f.Titulo));
-        // nenhum módulo traz menu Contabilidade na barra: as funções contábeis ficam na aba Contabilidade de Cadastros › Parâmetros
-        Assert.All(todos, vm => Assert.DoesNotContain(vm.Menus, m => Sem(m) == "Contabilidade"));
+        // nenhum módulo operacional traz menu Contabilidade na barra: as funções contábeis ficam na aba Contabilidade de Cadastros › Parâmetros
+        Assert.All(todos.Take(7), vm => Assert.DoesNotContain(vm.Menus, m => Sem(m) == "Contabilidade"));
         Assert.All(todos.Take(5), vm =>
         {
             var par = Assert.IsType<ParametrosAbasViewModel>(vm.ViewModelDaTela(TelasComuns.Parametros));
@@ -140,8 +145,10 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         var nfse = new Fiscal.Desktop.ViewModels.NfseViewModel(todos[2]);
         Assert.Equal((Vorticis.Fiscal.Documentos.ModeloDocumento.NFSe, false, "NFS-e – Notas fiscais de serviço"), (nfse.ModeloFixo, nfse.EscolheModelo, nfse.Titulo));
         // importação de planilha dentro de cada cadastro (botão na janela do cadastro); não há mais o submenu em Cadastros
-        Assert.All(todos, vm => Assert.DoesNotContain(vm.Menus[0].Filhos!, i => i.Titulo.Contains("planilha")));
-        string[] Importaveis(MainViewModel vm) => [.. Folhas(vm.Menus[0].Filhos!).Where(i => vm.ImportacaoDaTela(i.Chave) is not null).Select(i => i.Titulo)];
+        Assert.All(todos.Where(v => v.Modulo.MenuCadastrosNaBarra), vm => Assert.DoesNotContain(vm.Menus[0].Filhos!, i => i.Titulo.Contains("planilha")));
+        string[] Importaveis(MainViewModel vm) => vm.Modulo.MenuCadastrosNaBarra
+            ? [.. Folhas(vm.Menus[0].Filhos!).Where(i => vm.ImportacaoDaTela(i.Chave) is not null).Select(i => i.Titulo)]
+            : [];
         Assert.Equal(["Clientes", "Fornecedores", "Veículos", "Motoristas", "Frotas"], Importaveis(todos[0]));
         Assert.Equal(["Clientes", "Fornecedores", "Tabelas de frete", "Rotas"], Importaveis(todos[1]));
         Assert.Equal(["Clientes", "Fornecedores", "Produtos e serviços", "Regras fiscais"], Importaveis(todos[3]));
