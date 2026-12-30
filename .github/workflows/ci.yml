@@ -3,7 +3,11 @@ name: CI
 on:
   push:
     branches: [main, "claude/**", "ccr-**", "frota-*"]
+    tags: ["v*"]
   pull_request:
+
+permissions:
+  contents: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -87,6 +91,7 @@ jobs:
             & $iscc "/DVersao=$versao" $iss
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          Compress-Archive -Path portatil/VorticisLogistica/* -DestinationPath "saida/VorticisSuiteLogistica-portatil-$versao.zip" -Force
           Get-ChildItem saida | Format-Table Name, @{n="MB"; e={[math]::Round($_.Length / 1MB, 1)}}
       - name: Teste de instalação do Vorticis Suite Logística (Windows limpo, sem configuração)
         shell: powershell
@@ -106,3 +111,18 @@ jobs:
           retention-days: 3   # apagados sozinhos em 3 dias (o armazenamento do GitHub é limitado)
           name: VorticisSuiteLogistica-portatil
           path: portatil/VorticisLogistica/
+      - name: Anexar instalador e portátil na GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $arquivos = Get-ChildItem saida/Setup-VorticisSuiteLogistica-*.exe, saida/VorticisSuiteLogistica-portatil-*.zip
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag $arquivos.FullName --title "Vorticis Suite Logística $tag" --generate-notes
+          } else {
+            gh release upload $tag $arquivos.FullName --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -47,4 +47,5 @@ public static class Telas
     public const string ResumoCompras = "resumocompras";
     public const string RelRecebimentos = "relrecebimentos";
     public const string RelPagamentos = "relpagamentos";
+    public const string ManutencaoNotasLote = "manutencaonotaslote";
 }

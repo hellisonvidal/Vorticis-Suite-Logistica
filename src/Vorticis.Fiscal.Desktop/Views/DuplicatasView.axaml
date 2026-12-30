@@ -29,7 +29,10 @@
         <Button Classes="mini accent" Content="Consultar" Command="{Binding ConsultarCommand}" VerticalAlignment="Bottom" Margin="0,0,8,4" />
         <Button Classes="mini" Content="Nova duplicata" Command="{Binding NovaCommand}" IsEnabled="{Binding PodeManter}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
       </WrapPanel>
-      <TextBlock Text="{Binding Resumo}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <CheckBox Content="Selecionar todas" IsChecked="{Binding SelecionarTodas}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Resumo}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
       <c:MensagensView />
 
       <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Lista}" SelectedItem="{Binding Selecionada}" AutoGenerateColumns="False" CanUserSortColumns="False" Height="230">
@@ -46,6 +49,35 @@
           <DataGridTextColumn Header="Origem" Binding="{ReflectionBinding Origem}" Width="75" IsReadOnly="True" />
         </DataGrid.Columns>
       </DataGrid>
+
+      <Expander Header="Gerar duplicatas a partir de notas fiscais (em lote)" IsExpanded="False">
+        <StackPanel Spacing="6" IsEnabled="{Binding PodeManter}">
+          <WrapPanel>
+            <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Emissão de" /><CalendarDatePicker SelectedDate="{Binding NotasInicio}" Width="135" /></StackPanel>
+            <StackPanel Classes="campo"><TextBlock Classes="rot" Text="até" /><CalendarDatePicker SelectedDate="{Binding NotasFim}" Width="135" /></StackPanel>
+            <CheckBox Content="Somente notas sem duplicata" IsChecked="{Binding SomenteNotasSemDuplicata}" VerticalAlignment="Bottom" Margin="0,0,10,4" />
+            <Button Classes="mini" Content="Buscar notas" Command="{Binding BuscarNotasParaGerarCommand}" VerticalAlignment="Bottom" Margin="0,0,10,4" />
+            <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Prazo (dias)" /><TextBox Text="{Binding PrazoDiasGeracao}" Width="75" /></StackPanel>
+            <StackPanel Classes="campo"><TextBlock Classes="rot" Text="ou Vencimento fixo" /><CalendarDatePicker SelectedDate="{Binding VencimentoFixoGeracao}" Width="135" /></StackPanel>
+            <Button Classes="mini accent" Content="Gerar duplicatas das selecionadas" Command="{Binding GerarDuplicatasDasNotasCommand}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <CheckBox Content="Selecionar todas as notas" IsChecked="{Binding SelecionarTodasNotas}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ResumoNotasGeracao}" FontSize="12" VerticalAlignment="Center" Foreground="#475569" />
+          </StackPanel>
+          <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding NotasParaGerar}" AutoGenerateColumns="False" Height="160">
+            <DataGrid.Columns>
+              <DataGridCheckBoxColumn Header="" Binding="{ReflectionBinding Marcada}" Width="44" />
+              <DataGridTextColumn Header="Emissão" Binding="{ReflectionBinding Emissao}" Width="95" IsReadOnly="True" />
+              <DataGridTextColumn Header="Mod." Binding="{ReflectionBinding Modelo}" Width="60" IsReadOnly="True" />
+              <DataGridTextColumn Header="Número" Binding="{ReflectionBinding Numero}" Width="95" IsReadOnly="True" />
+              <DataGridTextColumn Header="Fornecedor / cliente" Binding="{ReflectionBinding Participante}" Width="*" MinWidth="160" IsReadOnly="True" />
+              <DataGridTextColumn Header="Valor" Binding="{ReflectionBinding Valor}" Width="110" IsReadOnly="True" />
+              <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="115" IsReadOnly="True" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </StackPanel>
+      </Expander>
 
       <Expander Header="Duplicata selecionada ou nova" IsExpanded="True">
         <StackPanel Spacing="4">

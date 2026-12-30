@@ -77,8 +77,11 @@
   <Style Selector="DataGridColumnHeader TextBlock">
     <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
   </Style>
+  <Style Selector="DataGridCell.num">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+  </Style>
   <Style Selector="DataGridCell.num TextBlock">
-    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="TextAlignment" Value="Right" />
   </Style>
 </Styles>

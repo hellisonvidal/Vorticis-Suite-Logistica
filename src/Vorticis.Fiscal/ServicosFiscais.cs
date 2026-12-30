@@ -58,10 +58,12 @@ public sealed class ServicosFiscais
         Fechamento = new Fechamento.ServicoFechamentoFiscal(ds, autorizador);
         OutrosLancamentosEfd = new ServicoOutrosLancamentosEfd(ds, autorizador);
         Provisoes = new ServicoProvisoes(new RepositorioProvisoes(ds), repoContabilizacao, repoSimples, repoLucro, app.Lancamentos, autorizador);
+        ManutencaoLote = new ServicoManutencaoNotasLote(ds, autorizador);
     }
 
     public IParametrosFiscais Parametros { get; }
     public ServicoDocumentosFiscais Documentos { get; }
+    public ServicoManutencaoNotasLote ManutencaoLote { get; }
     public ServicoRegrasFiscais RegrasFiscais { get; }
     public ServicoDigitacaoFiscal Digitacao { get; }
     public ServicoParticipanteNota ParticipantesNota { get; }

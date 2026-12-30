@@ -6,15 +6,28 @@
              x:DataType="vm:ResumoNotasViewModel">
   <!-- Relatórios › Resumos › Resumo de vendas / Resumo de compras -->
   <DockPanel Margin="8">
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
-      <TextBlock Classes="titulo" Text="{Binding Titulo}" VerticalAlignment="Center" />
-      <CalendarDatePicker SelectedDate="{Binding Inicio}" Width="140" />
-      <TextBlock Text="a" VerticalAlignment="Center" />
-      <CalendarDatePicker SelectedDate="{Binding Fim}" Width="140" />
-      <ComboBox ItemsSource="{x:Static vm:ResumoNotasViewModel.Agrupamentos}" SelectedIndex="{Binding Agrupamento}" Width="190" />
-      <Button Content="Gerar" Command="{Binding GerarCommand}" Classes="accent" />
-      <Rectangle Width="1" Fill="#D0D5DD" Margin="6,4" />
-      <c:BarraExportacaoView />
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+      <WrapPanel Orientation="Horizontal">
+        <TextBlock Classes="titulo" Text="{Binding Titulo}" VerticalAlignment="Center" Margin="0,0,10,4" />
+        <CalendarDatePicker SelectedDate="{Binding Inicio}" Width="135" Margin="0,0,6,4" />
+        <TextBlock Text="a" VerticalAlignment="Center" Margin="0,0,6,4" />
+        <CalendarDatePicker SelectedDate="{Binding Fim}" Width="135" Margin="0,0,8,4" />
+        <ComboBox ItemsSource="{x:Static vm:ResumoNotasViewModel.Agrupamentos}" SelectedIndex="{Binding Agrupamento}" Width="175" Margin="0,0,8,4" />
+        <Button Content="Gerar" Command="{Binding GerarCommand}" Classes="accent" Margin="0,0,8,4" />
+        <c:BarraExportacaoView Margin="0,0,0,4" />
+      </WrapPanel>
+      <WrapPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding RotuloParticipante}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+        <TextBox Text="{Binding Participante}" Width="180" Watermark="Nome ou CNPJ/CPF" Margin="0,0,10,4" />
+        <ComboBox ItemsSource="{x:Static vm:ResumoNotasViewModel.ModelosFiltro}" SelectedIndex="{Binding ModeloFiltro}" Width="145" Margin="0,0,8,4" />
+        <ComboBox ItemsSource="{x:Static vm:ResumoNotasViewModel.SituacoesFiltro}" SelectedIndex="{Binding SituacaoFiltro}" Width="165" Margin="0,0,12,4" />
+        <TextBlock Text="Colunas:" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,4" />
+        <CheckBox Content="BC ICMS" IsChecked="{Binding ExibirBaseCalculo}" Margin="0,0,8,4" />
+        <CheckBox Content="ICMS" IsChecked="{Binding ExibirIcms}" Margin="0,0,8,4" />
+        <CheckBox Content="IPI" IsChecked="{Binding ExibirIpi}" Margin="0,0,8,4" />
+        <CheckBox Content="PIS/COFINS" IsChecked="{Binding ExibirPisCofins}" Margin="0,0,8,4" />
+        <CheckBox Content="ISS" IsChecked="{Binding ExibirIss}" Margin="0,0,0,4" />
+      </WrapPanel>
     </StackPanel>
     <c:MensagensView DockPanel.Dock="Bottom" Margin="0,6,0,0" />
     <ScrollViewer>

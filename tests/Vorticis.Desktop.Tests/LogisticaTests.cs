@@ -62,11 +62,12 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.Equal((new DateOnly(2026, 12, 30), new DateOnly(2026, 12, 30)),
                      Vorticis.Frota.Desktop.ViewModels.AgendaColetasViewModel.CalcularIntervalo(new DateOnly(2026, 12, 30), semana: false));
         Assert.Equal(["Faturamento", "Relatórios"], Menus(todos[2]));
-        Assert.Equal(["Compras", "Financeiro", "Relatórios"], Menus(todos[3]));
+        Assert.Equal(["Compras", "Utilitários", "Financeiro", "Relatórios"], Menus(todos[3]));
         Assert.Equal(["Contas", "Imobilizado", "Monitores", "Relatórios"], Menus(todos[4]));
         Assert.Equal(["Painel", "Relatórios"], Menus(todos[5]));
         Assert.Contains("Lançamentos", Menus(todos[6]));
         Assert.Equal(["Frotas", "Transporte", "Faturamento", "Compras", "Financeiro", "Gestão", "Contabilidade", "Sistema", "Relatórios"], Menus(todos[7]));
+        Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Relatórios").Filhos!, i => i.Chave == RelatoriosCustomizadosViewModel.ChaveTela);
         Assert.Empty(todos[7].Modulo.ItensCadastros);   // cadastros ficam dentro dos módulos operacionais
         // a Manutenção virou menu do Frotas, com as ordens, a autorização e os cadastros de planos e de peças
         Assert.Equal(["Ordens de serviço", "Autorização de serviços", "-", "Planos de manutenção", "Peças e serviços"],

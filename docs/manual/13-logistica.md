@@ -169,8 +169,25 @@ O módulo **Configurações** centraliza as configurações de todos os módulos
 - **Gestão:** *Parâmetros gerenciais*, *Central operacional (BI e Alertas)* e *Integração por API*.
 - **Contabilidade:** *Parâmetros contábeis*, *Plano de contas* e *Contabilização em lote*.
 - **Sistema:** *Parâmetros consolidados e menus*, *Usuários*, *Perfis de acesso*, *Conexão com o banco de dados*, *Backup e restauração*, *Configurações gerais* e *Atualizar sistema*.
-- **Relatórios:** *Consulta de lançamentos* e *Saldos de contas* para conferência das amarrações.
+- **Relatórios:** *Relatórios customizados por módulo*, *Consulta de lançamentos* e *Saldos de contas* para conferência das amarrações.
 - **Ajuda:** manual, verificação de atualizações, licença, sobre e *Sair*.
+
+## Manutenção em lote de notas fiscais
+
+**Onde fica:** módulo **Compras** › *Utilitários › Manutenção em lote de notas fiscais (zerar bases e tributos)*.
+
+1. Filtre por período, operação (*Entradas*, *Saídas* ou *Todas*) e fornecedor/número, e clique em **Consultar**.
+2. Marque **Selecionar todas as notas listadas** ou escolha manualmente as notas na grade.
+3. Selecione quais tributos/bases deseja zerar (**ICMS**, **ICMS-ST**, **IPI**, **PIS**, **COFINS**, **ISS**, **Retenções**), marque **Recalcular vl. contábil** se necessário ou informe **CFOP** / **CST** em lote.
+4. Clique em **Aplicar manutenção nas selecionadas** e confirme.
+
+## Relatórios customizados por módulo
+
+**Onde fica:** módulo **Configurações** › *Relatórios › Relatórios customizados por módulo*.
+
+1. Escolha o **Módulo** (*Frotas*, *Transporte*, *Faturamento*, *Compras*, *Financeiro*, *Gestão* ou *Contabilidade*) e a **Fonte de dados**.
+2. Informe o **Nome do relatório**, marque as **colunas** desejadas e clique em **Salvar modelo** para reutilizar sempre que precisar.
+3. Informe o período e clique em **Gerar relatório**; depois exporte para **PDF**, **Excel (.xlsx)** ou **CSV**.
 
 ## Quem pode usar cada área
 

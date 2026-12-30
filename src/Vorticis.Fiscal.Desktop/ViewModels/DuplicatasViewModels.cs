@@ -25,6 +25,19 @@ public sealed partial class DuplicataLinha(Duplicata duplicata, DateOnly hoje) :
     public string Origem => Duplicata.Origem == "NOTA" ? "Nota" : "Manual";
 }
 
+public sealed partial class NotaParaDuplicataLinha(Vorticis.Fiscal.Documentos.NotaPendenteDuplicata nota) : ObservableObject
+{
+    public Vorticis.Fiscal.Documentos.NotaPendenteDuplicata Nota { get; } = nota;
+    public long Id => Nota.Id;
+    [ObservableProperty] private bool _marcada;
+    public string Emissao => Nota.DataEmissao.ToString("dd/MM/yyyy");
+    public string Modelo => Nota.Modelo;
+    public string Numero => string.IsNullOrEmpty(Nota.Serie) ? Nota.Numero : $"{Nota.Numero}/{Nota.Serie}";
+    public string Participante => Nota.Participante;
+    public string Valor => Numeros.Moeda(Nota.ValorTotal);
+    public string Situacao => Nota.JaTemDuplicata ? "Já gerada" : "Sem duplicata";
+}
+
 public sealed record BaixaLinha(BaixaDuplicata Baixa)
 {
     public long Id => Baixa.Id;
@@ -72,6 +85,7 @@ public partial class DuplicatasViewModel : ModuloViewModel
 
     public ObservableCollection<DuplicataLinha> Lista { get; } = [];
     public ObservableCollection<BaixaLinha> Baixas { get; } = [];
+    public ObservableCollection<NotaParaDuplicataLinha> NotasParaGerar { get; } = [];
 
     // filtros
     [ObservableProperty] private int _tipoFiltro;
@@ -80,7 +94,17 @@ public partial class DuplicatasViewModel : ModuloViewModel
     [ObservableProperty] private string _participanteFiltro = "";
     [ObservableProperty] private int _situacaoFiltro;
     [ObservableProperty] private bool _somenteVencidas;
+    [ObservableProperty] private bool _selecionarTodas;
     [ObservableProperty] private string _resumo = "";
+
+    // geração de duplicatas em lote a partir de notas fiscais
+    [ObservableProperty] private DateTime? _notasInicio = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    [ObservableProperty] private DateTime? _notasFim = DateTime.Today;
+    [ObservableProperty] private bool _somenteNotasSemDuplicata = true;
+    [ObservableProperty] private bool _selecionarTodasNotas;
+    [ObservableProperty] private string _prazoDiasGeracao = "30";
+    [ObservableProperty] private DateTime? _vencimentoFixoGeracao;
+    [ObservableProperty] private string _resumoNotasGeracao = "Clique em \"Buscar notas\" para listar notas fiscais e gerar duplicatas em lote.";
 
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(CancelarDuplicataCommand), nameof(ExcluirCommand), nameof(BaixarCommand))] private DuplicataLinha? _selecionada;
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(EstornarBaixaCommand))] private BaixaLinha? _baixaSelecionada;
@@ -108,6 +132,23 @@ public partial class DuplicatasViewModel : ModuloViewModel
     public bool PodeManter => Contexto.Pode(Permissao.FiscalDuplicatasManter);
     public bool PodeBaixar => Contexto.Pode(Permissao.FiscalDuplicatasBaixar);
 
+    partial void OnSelecionarTodasChanged(bool value)
+    {
+        foreach (var l in Lista) l.Marcada = value;
+    }
+
+    partial void OnSelecionarTodasNotasChanged(bool value)
+    {
+        foreach (var n in NotasParaGerar) n.Marcada = value;
+        AtualizarResumoNotas();
+    }
+
+    private void AtualizarResumoNotas()
+    {
+        var sel = NotasParaGerar.Where(n => n.Marcada).ToList();
+        ResumoNotasGeracao = $"{NotasParaGerar.Count} nota(s) listada(s) · {sel.Count} selecionada(s) ({Numeros.Moeda(sel.Sum(s => s.Nota.ValorTotal))}).";
+    }
+
     public void AtualizarPermissoes()
     {
         OnPropertyChanged(nameof(PodeManter));
@@ -134,12 +175,52 @@ public partial class DuplicatasViewModel : ModuloViewModel
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         var selecionadaId = Selecionada?.Id;
         Lista.Clear();
+        SelecionarTodas = false;
         foreach (var d in r.Valor) Lista.Add(new DuplicataLinha(d, Hoje));
         Selecionada = Lista.FirstOrDefault(l => l.Id == selecionadaId);
         var abertas = r.Valor.Where(d => d.EmAberto).ToList();
         Resumo = $"{r.Valor.Count} duplicata(s). Saldo em aberto: a pagar {Numeros.Moeda(abertas.Where(d => d.Tipo == TipoDuplicata.Pagar).Sum(d => d.Saldo))} · " +
                  $"a receber {Numeros.Moeda(abertas.Where(d => d.Tipo == TipoDuplicata.Receber).Sum(d => d.Saldo))} · vencidas {abertas.Count(d => d.Vencida(Hoje))}.";
     }, Permissao.FiscalDocumentosConsultar);
+
+    [RelayCommand]
+    private Task BuscarNotasParaGerarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        var ini = Data(NotasInicio, new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1));
+        var fim = Data(NotasFim, ini);
+        var op = (TipoFixo ?? (TipoFiltro == 2 ? TipoDuplicata.Receber : TipoDuplicata.Pagar)) == TipoDuplicata.Pagar
+            ? Vorticis.Fiscal.Documentos.TipoOperacao.Entrada
+            : Vorticis.Fiscal.Documentos.TipoOperacao.Saida;
+        var r = await app.Fiscal().ManutencaoLote.ListarNotasParaDuplicataAsync(empresa, op, ini, fim, SomenteNotasSemDuplicata, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        NotasParaGerar.Clear();
+        SelecionarTodasNotas = false;
+        foreach (var n in r.Valor)
+        {
+            var linha = new NotaParaDuplicataLinha(n);
+            linha.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NotaParaDuplicataLinha.Marcada)) AtualizarResumoNotas(); };
+            NotasParaGerar.Add(linha);
+        }
+        AtualizarResumoNotas();
+    }, Permissao.FiscalDocumentosConsultar);
+
+    [RelayCommand]
+    private Task GerarDuplicatasDasNotasAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        var ids = NotasParaGerar.Where(n => n.Marcada).Select(n => n.Id).ToList();
+        if (ids.Count == 0) { Erros.Add("Selecione ao menos uma nota fiscal (ou marque \"Selecionar todas\")."); return; }
+        var prazo = int.TryParse(PrazoDiasGeracao, out var p) && p >= 0 ? p : 30;
+        DateOnly? vencFixo = VencimentoFixoGeracao is { } vf ? DateOnly.FromDateTime(vf) : null;
+        var tipo = TipoFixo ?? (TipoFiltro == 2 ? TipoDuplicata.Receber : TipoDuplicata.Pagar);
+        var rotuloTipo = tipo == TipoDuplicata.Pagar ? "a pagar" : "a receber";
+        if (!await Contexto.ConfirmarAsync("Gerar duplicatas em lote",
+                $"Gerar duplicatas {rotuloTipo} para {ids.Count} nota(s) fiscal(is) selecionada(s)?", "Gerar duplicatas", "Cancelar")) return;
+        var r = await app.Fiscal().ManutencaoLote.GerarDuplicatasLoteAsync(empresa, ids, tipo, prazo, vencFixo, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        await BuscarNotasParaGerarAsync();
+        await ConsultarAsync();
+        Mensagem = r.Valor.Resumo;
+    }, Permissao.FiscalDuplicatasManter);
 
     partial void OnSelecionadaChanged(DuplicataLinha? value)
     {

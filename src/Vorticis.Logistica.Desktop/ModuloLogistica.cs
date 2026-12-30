@@ -95,6 +95,9 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         catalogo.Instancia("CentralOperacionalLogistica", m => new CentralOperacionalViewModel(m),
                 aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(CentralOperacionalViewModel.ChaveTela, "Central operacional (Pneus, BI, Acertos, Bancário e Alertas)", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        catalogo.Instancia("RelatoriosCustomizadosLogistica", m => new RelatoriosCustomizadosViewModel(m),
+                aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(RelatoriosCustomizadosViewModel.ChaveTela, "Configurações › Relatórios › Relatórios customizados por módulo", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 
     /// <summary>Áreas dos gráficos deste módulo (Relatórios › Gráficos e Relatórios › BI); vazio = sem gráficos; null = todas (Gestão).</summary>
@@ -339,6 +342,8 @@ public sealed class ModuloCompras() : ModuloLogistica(Gerencial, Fiscal, Frota, 
             ItemMenu.Separador,
             .. De(Gerencial, ItemMenu.Submenu("_Estoque", ItemMenu.Tela("Posição e movimentos", E.ViewModels.ErpTelas.Estoque))),
         ]),
+        .. De(Fiscal, ItemMenu.Submenu("_Utilitários",
+            ItemMenu.Tela("Manutenção em lote de notas fiscais (zerar bases e tributos)", Ft.ManutencaoNotasLote))),
         // o financeiro das compras: as contas a pagar aos fornecedores (as baixas e a conciliação seguem no Financeiro)
         .. De(Gerencial, ItemMenu.Submenu("F_inanceiro", ItemMenu.Tela("Contas a pagar", Ft.ContasPagar))),
         Relatorios(RelatoriosCompras(), RelatoriosContasPagar()),
@@ -559,9 +564,11 @@ public sealed class ModuloConfiguracoes() : ModuloLogistica(Frota, Gerencial, Fi
             ItemMenu.Separador,
             ItemMenu.Tela("Atualizar sistema", TelasComuns.Atualizacao),
         ]),
-        Relatorios(De(Contabil,
-            ItemMenu.Tela("Consulta de lançamentos", C.ViewModels.Telas.ConsultaLancamentos),
-            ItemMenu.Tela("Saldos de contas", C.ViewModels.Telas.ConsultaSaldos))),
+        Relatorios(
+            [ItemMenu.Tela("Relatórios customizados por módulo", RelatoriosCustomizadosViewModel.ChaveTela)],
+            De(Contabil,
+                ItemMenu.Tela("Consulta de lançamentos", C.ViewModels.Telas.ConsultaLancamentos),
+                ItemMenu.Tela("Saldos de contas", C.ViewModels.Telas.ConsultaSaldos))),
     ];
 }
 

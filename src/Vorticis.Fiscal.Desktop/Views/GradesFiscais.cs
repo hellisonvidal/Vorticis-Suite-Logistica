@@ -17,15 +17,19 @@ public static class GradesFiscais
     /// <summary>Cabeçalhos de colunas de valores/quantidades (alinhadas à direita), quando a grade é montada em XAML.</summary>
     private static readonly HashSet<string> Numericos = new(StringComparer.CurrentCultureIgnoreCase)
     {
-        "Valor", "Total", "Qtde", "Unitário", "ICMS", "ICMS-ST", "IPI", "PIS", "COFINS", "ISS", "Receita", "Receita bruta", "Débito", "Crédito",
-        "Base", "Alíquota", "Alíq.", "Saldo", "Desconto", "Frete", "Vl. contábil", "Valor contábil", "Prior.",
+        "Valor", "Total", "Valor total", "Qtde", "Quantidade", "Unitário", "ICMS", "BC ICMS", "ICMS-ST", "IPI", "PIS", "COFINS", "PIS+COFINS", "ISS",
+        "Receita", "Receita bruta", "Débito", "Crédito", "Base", "Alíquota", "Alíq.", "Saldo", "Desconto", "Frete", "Vl. contábil", "Valor contábil",
+        "Prior.", "Principal", "Juros", "Multa", "Juros e multa", "Valor pago", "Recebido", "Pago", "Notas", "Peso", "Peso (kg)",
     };
 
     static GradesFiscais()
     {
         AjustarProperty.Changed.AddClassHandler<DataGrid>((g, e) =>
         {
-            if (e.NewValue is true) g.Loaded += (_, _) => Ajustar(g);
+            if (e.NewValue is not true) return;
+            g.Initialized += (_, _) => Ajustar(g);
+            g.Loaded += (_, _) => Ajustar(g);
+            if (g.IsInitialized) Ajustar(g);
         });
     }
 

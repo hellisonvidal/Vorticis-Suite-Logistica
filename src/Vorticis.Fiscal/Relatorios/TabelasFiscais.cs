@@ -252,43 +252,81 @@ public static class TabelasFiscais
     /// <summary>Agrupamento dos resumos de vendas e de compras.</summary>
     public static IReadOnlyList<string> AgrupamentosResumo { get; } = ["Por nota", "Por cliente/fornecedor", "Por mês"];
 
+    /// <summary>Parâmetros de customização do resumo de compras/vendas (filtros e colunas exibidas).</summary>
+    public sealed record OpcoesResumoNotas(
+        string? Participante = null,
+        ModeloDocumento? Modelo = null,
+        SituacaoDocumento? Situacao = SituacaoDocumento.Autorizada,
+        bool ExibirBaseCalculo = false,
+        bool ExibirIcms = true,
+        bool ExibirIpi = true,
+        bool ExibirPisCofins = true,
+        bool ExibirIss = true);
+
     /// <summary>
     /// Resumo de vendas (notas de saída) ou de compras (notas de entrada) do período, por nota, por cliente/fornecedor ou
-    /// por mês. Notas canceladas e denegadas ficam de fora.
+    /// por mês. Por padrão considera apenas notas autorizadas; aceita filtros e customização de colunas.
     /// </summary>
-    public static TabelaRelatorio ResumoNotas(IReadOnlyList<DocumentoFiscal> documentos, TipoOperacao operacao, int agrupamento)
+    public static TabelaRelatorio ResumoNotas(IReadOnlyList<DocumentoFiscal> documentos, TipoOperacao operacao, int agrupamento, OpcoesResumoNotas? opcoes = null)
     {
-        var validas = documentos.Where(d => d.Operacao == operacao && d.Situacao == SituacaoDocumento.Autorizada).OrderBy(d => d.DataLivro).ThenBy(d => d.Numero).ToList();
+        var op = opcoes ?? new OpcoesResumoNotas();
+        IEnumerable<DocumentoFiscal> q = documentos.Where(d => d.Operacao == operacao);
+        if (op.Situacao is { } sit) q = q.Where(d => d.Situacao == sit);
+        if (op.Modelo is { } mod) q = q.Where(d => d.Modelo == mod);
+        if (!string.IsNullOrWhiteSpace(op.Participante))
+        {
+            var termo = op.Participante.Trim();
+            q = q.Where(d => (d.NomeParticipante?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false)
+                          || (d.DocumentoParticipante?.Contains(termo, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+        var validas = q.OrderBy(d => d.DataLivro).ThenBy(d => d.Numero).ToList();
         var quem = operacao == TipoOperacao.Saida ? "Cliente" : "Fornecedor";
         var titulo = operacao == TipoOperacao.Saida ? "Resumo de vendas" : "Resumo de compras";
-        LinhaRelatorio Total(IEnumerable<DocumentoFiscal> ds) => L(true, "TOTAL", "", "", ds.Count(), ds.Sum(d => d.Totais.Total), ds.Sum(d => d.Totais.Icms),
-            ds.Sum(d => d.Totais.Ipi), ds.Sum(d => d.Totais.Pis + d.Totais.Cofins), ds.Sum(d => d.Totais.Iss));
-        ColunaRelatorio[] valores = [new("Notas", TipoColuna.Inteiro), new("Valor total", TipoColuna.Valor), new("ICMS", TipoColuna.Valor), new("IPI", TipoColuna.Valor),
-                                     new("PIS+COFINS", TipoColuna.Valor), new("ISS", TipoColuna.Valor)];
-        LinhaRelatorio Grupo(string a, string b, string c, IReadOnlyCollection<DocumentoFiscal> ds) => L(false, a, b, c, ds.Count, ds.Sum(d => d.Totais.Total),
-            ds.Sum(d => d.Totais.Icms), ds.Sum(d => d.Totais.Ipi), ds.Sum(d => d.Totais.Pis + d.Totais.Cofins), ds.Sum(d => d.Totais.Iss));
+
+        var colunasValores = new List<ColunaRelatorio> { new("Notas", TipoColuna.Inteiro), new("Valor total", TipoColuna.Valor) };
+        if (op.ExibirBaseCalculo) colunasValores.Add(new("BC ICMS", TipoColuna.Valor));
+        if (op.ExibirIcms) colunasValores.Add(new("ICMS", TipoColuna.Valor));
+        if (op.ExibirIpi) colunasValores.Add(new("IPI", TipoColuna.Valor));
+        if (op.ExibirPisCofins) colunasValores.Add(new("PIS+COFINS", TipoColuna.Valor));
+        if (op.ExibirIss) colunasValores.Add(new("ISS", TipoColuna.Valor));
+
+        LinhaRelatorio MontarLinha(bool total, object?[] chavesLinha, IReadOnlyCollection<DocumentoFiscal> ds)
+        {
+            var celulas = new List<object?>(chavesLinha) { ds.Count, ds.Sum(d => d.Totais.Total) };
+            if (op.ExibirBaseCalculo) celulas.Add(ds.Sum(d => d.Totais.BcIcms));
+            if (op.ExibirIcms) celulas.Add(ds.Sum(d => d.Totais.Icms));
+            if (op.ExibirIpi) celulas.Add(ds.Sum(d => d.Totais.Ipi));
+            if (op.ExibirPisCofins) celulas.Add(ds.Sum(d => d.Totais.Pis + d.Totais.Cofins));
+            if (op.ExibirIss) celulas.Add(ds.Sum(d => d.Totais.Iss));
+            return L(total, [.. celulas]);
+        }
+
         List<LinhaRelatorio> linhas;
         ColunaRelatorio[] chaves;
+        object?[] chaveTotal;
         switch (agrupamento)
         {
             case 1:
-                chaves = [new(quem), new("CNPJ/CPF", LarguraCm: 3.4), new("", LarguraCm: 0.5)];
+                chaves = [new(quem), new("CNPJ/CPF", LarguraCm: 3.6)];
+                chaveTotal = ["TOTAL", ""];
                 linhas = validas.GroupBy(d => (Nome: d.NomeParticipante ?? "(sem identificação)", Doc: d.DocumentoParticipante ?? ""))
                                 .OrderByDescending(g => g.Sum(d => d.Totais.Total))
-                                .Select(g => Grupo(g.Key.Nome, Formatar(g.Key.Doc), "", g.ToList())).ToList();
+                                .Select(g => MontarLinha(false, [g.Key.Nome, Formatar(g.Key.Doc)], g.ToList())).ToList();
                 break;
             case 2:
-                chaves = [new("Mês", LarguraCm: 2), new("", LarguraCm: 0.5), new("", LarguraCm: 0.5)];
+                chaves = [new("Mês", LarguraCm: 2.6)];
+                chaveTotal = ["TOTAL"];
                 linhas = validas.GroupBy(d => new DateOnly(d.DataLivro.Year, d.DataLivro.Month, 1)).OrderBy(g => g.Key)
-                                .Select(g => Grupo(g.Key.ToString("MM/yyyy"), "", "", g.ToList())).ToList();
+                                .Select(g => MontarLinha(false, [g.Key.ToString("MM/yyyy")], g.ToList())).ToList();
                 break;
             default:
                 chaves = [new("Data", TipoColuna.Data), new("Nota", LarguraCm: 2.4), new(quem)];
-                linhas = validas.Select(d => Grupo(d.DataLivro.ToString("dd/MM/yyyy"), $"{d.Modelo.Codigo()} {d.Numero}", d.NomeParticipante ?? "", [d])).ToList();
+                chaveTotal = ["TOTAL", "", ""];
+                linhas = validas.Select(d => MontarLinha(false, [d.DataLivro, $"{d.Modelo.Codigo()} {d.Numero}", d.NomeParticipante ?? ""], [d])).ToList();
                 break;
         }
-        linhas.Add(Total(validas));
-        return new TabelaRelatorio(titulo, [.. chaves, .. valores], linhas);
+        linhas.Add(MontarLinha(true, chaveTotal, validas));
+        return new TabelaRelatorio(titulo, [.. chaves, .. colunasValores], linhas);
     }
 
     /// <summary>Recebimentos (ou pagamentos) do período: as baixas das duplicatas, com acréscimos, descontos e a conta movimentada.</summary>

@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:g="using:Vorticis.Fiscal.Desktop.Views"
+             xmlns:c="using:Vorticis.Desktop.Comum.Views"
+             xmlns:vm="using:Vorticis.Fiscal.Desktop.ViewModels"
+             x:Class="Vorticis.Fiscal.Desktop.Views.ManutencaoNotasLoteView"
+             x:DataType="vm:ManutencaoNotasLoteViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="10" RowSpacing="6">
+    <!-- Cabeçalho e filtros -->
+    <StackPanel Grid.Row="0" Spacing="6">
+      <TextBlock Classes="titulo" Text="Utilitários – Manutenção em lote de notas fiscais" />
+      <WrapPanel Orientation="Horizontal">
+        <TextBlock Text="Período" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+        <CalendarDatePicker SelectedDate="{Binding Inicio}" Width="135" Margin="0,0,6,4" />
+        <TextBlock Text="a" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+        <CalendarDatePicker SelectedDate="{Binding Fim}" Width="135" Margin="0,0,10,4" />
+        <ComboBox ItemsSource="{x:Static vm:ManutencaoNotasLoteViewModel.Operacoes}" SelectedIndex="{Binding OperacaoFiltro}" Width="170" Margin="0,0,10,4" />
+        <TextBox Text="{Binding ParticipanteFiltro}" Width="210" Watermark="Fornecedor, CNPJ ou nº da nota" Margin="0,0,8,4" />
+        <Button Content="Consultar" Classes="accent" Command="{Binding ConsultarCommand}" Margin="0,0,0,4" />
+      </WrapPanel>
+    </StackPanel>
+
+    <!-- Seleção total e resumo -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+      <CheckBox Content="Selecionar todas as notas listadas" IsChecked="{Binding SelecionarTodas}" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding Resumo}" FontSize="12" VerticalAlignment="Center" Foreground="#475569" />
+    </StackPanel>
+
+    <!-- Grade de notas -->
+    <DataGrid Grid.Row="2" g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Lista}" AutoGenerateColumns="False">
+      <DataGrid.Columns>
+        <DataGridCheckBoxColumn Header="" Binding="{ReflectionBinding Marcada}" Width="44" />
+        <DataGridTextColumn Header="Data" Binding="{ReflectionBinding Data}" Width="95" IsReadOnly="True" />
+        <DataGridTextColumn Header="Mod." Binding="{ReflectionBinding Modelo}" Width="60" IsReadOnly="True" />
+        <DataGridTextColumn Header="Número" Binding="{ReflectionBinding Numero}" Width="95" IsReadOnly="True" />
+        <DataGridTextColumn Header="Participante" Binding="{ReflectionBinding Participante}" Width="*" MinWidth="160" IsReadOnly="True" />
+        <DataGridTextColumn Header="Valor total" Binding="{ReflectionBinding ValorTotal}" Width="105" IsReadOnly="True" />
+        <DataGridTextColumn Header="BC ICMS" Binding="{ReflectionBinding BcIcms}" Width="100" IsReadOnly="True" />
+        <DataGridTextColumn Header="ICMS" Binding="{ReflectionBinding Icms}" Width="90" IsReadOnly="True" />
+        <DataGridTextColumn Header="IPI" Binding="{ReflectionBinding Ipi}" Width="85" IsReadOnly="True" />
+        <DataGridTextColumn Header="PIS" Binding="{ReflectionBinding Pis}" Width="85" IsReadOnly="True" />
+        <DataGridTextColumn Header="COFINS" Binding="{ReflectionBinding Cofins}" Width="90" IsReadOnly="True" />
+        <DataGridTextColumn Header="ISS" Binding="{ReflectionBinding Iss}" Width="85" IsReadOnly="True" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <!-- Painel de ações de manutenção em lote -->
+    <Border Grid.Row="3" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10" IsEnabled="{Binding PodeAlterar}">
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock Text="Zerar bases de cálculo e tributos:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,4" />
+          <CheckBox Content="ICMS (BC + Valor)" IsChecked="{Binding ZerarIcms}" Margin="0,0,10,4" />
+          <CheckBox Content="ICMS-ST" IsChecked="{Binding ZerarIcmsSt}" Margin="0,0,10,4" />
+          <CheckBox Content="IPI" IsChecked="{Binding ZerarIpi}" Margin="0,0,10,4" />
+          <CheckBox Content="PIS" IsChecked="{Binding ZerarPis}" Margin="0,0,10,4" />
+          <CheckBox Content="COFINS" IsChecked="{Binding ZerarCofins}" Margin="0,0,10,4" />
+          <CheckBox Content="ISS" IsChecked="{Binding ZerarIss}" Margin="0,0,10,4" />
+          <CheckBox Content="Retenções" IsChecked="{Binding ZerarRetencoes}" Margin="0,0,10,4" />
+          <CheckBox Content="Recalcular vl. contábil" IsChecked="{Binding RecalcularValorContabil}" Margin="0,0,0,4" />
+        </WrapPanel>
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock Text="Ajustes opcionais nos itens:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,4" />
+          <TextBox Text="{Binding NovoCfop}" Width="95" Watermark="CFOP (4 díg.)" Margin="0,0,8,4" />
+          <TextBox Text="{Binding NovoCstIcms}" Width="95" Watermark="CST ICMS" Margin="0,0,8,4" />
+          <TextBox Text="{Binding NovoCstPis}" Width="90" Watermark="CST PIS" Margin="0,0,8,4" />
+          <TextBox Text="{Binding NovoCstCofins}" Width="105" Watermark="CST COFINS" Margin="0,0,12,4" />
+          <Button Content="Marcar todos os tributos" Command="{Binding MarcarTodosImpostosCommand}" Margin="0,0,6,4" />
+          <Button Content="Limpar opções" Command="{Binding LimparOpcoesCommand}" Margin="0,0,8,4" />
+          <Button Content="Aplicar manutenção nas selecionadas" Classes="accent" Command="{Binding AplicarManutencaoCommand}" Margin="0,0,0,4" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <c:MensagensView Grid.Row="4" />
+  </Grid>
+</UserControl>
