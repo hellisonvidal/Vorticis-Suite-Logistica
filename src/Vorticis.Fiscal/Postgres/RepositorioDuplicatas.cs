@@ -167,9 +167,37 @@ public sealed class RepositorioDuplicatas(NpgsqlDataSource ds) : IRepositorioDup
 
     public async Task<ConfiguracaoDuplicatas> ObterConfiguracaoAsync(long empresaId, CancellationToken ct)
     {
-        await using var cmd = ds.CreateCommand($"SELECT {ColunasConfiguracao} FROM fiscal.configuracao WHERE empresa_id = @e").Com("e", empresaId);
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        return await r.ReadAsync(ct) ? LerConfiguracao(r) : new ConfiguracaoDuplicatas();
+        ConfiguracaoDuplicatas cfg;
+        await using (var cmd = ds.CreateCommand($"SELECT {ColunasConfiguracao} FROM fiscal.configuracao WHERE empresa_id = @e").Com("e", empresaId))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+            cfg = await r.ReadAsync(ct) ? LerConfiguracao(r) : new ConfiguracaoDuplicatas();
+
+        // Complementa contas vazias com as regras ativas da Central de Amarração Contábil (módulos Financeiro e Compras)
+        await using var cmdAm = ds.CreateCommand("""
+            SELECT evento, conta_debito, conta_credito
+              FROM contabil.amarracao_modulo
+             WHERE empresa_id = @e AND ativa AND (filtro IS NULL OR trim(filtro) = '')
+               AND modulo IN ('Financeiro', 'Compras')
+             ORDER BY prioridade, id
+            """).Com("e", empresaId);
+        await using var ra = await cmdAm.ExecuteReaderAsync(ct);
+        while (await ra.ReadAsync(ct))
+        {
+            var ev = ra.GetString(0);
+            var deb = ra.GetString(1).Trim();
+            var cre = ra.GetString(2).Trim();
+            cfg = ev switch
+            {
+                "financeiro_baixa_pagar" when string.IsNullOrWhiteSpace(cfg.ContaFornecedores) => cfg with { ContaFornecedores = deb },
+                "financeiro_baixa_receber" when string.IsNullOrWhiteSpace(cfg.ContaClientes) => cfg with { ContaClientes = cre },
+                "financeiro_juros_pagos" when string.IsNullOrWhiteSpace(cfg.ContaJurosPagos) => cfg with { ContaJurosPagos = deb },
+                "financeiro_juros_recebidos" when string.IsNullOrWhiteSpace(cfg.ContaJurosRecebidos) => cfg with { ContaJurosRecebidos = cre },
+                "compra_desconto" when string.IsNullOrWhiteSpace(cfg.ContaDescontoObtido) => cfg with { ContaDescontoObtido = cre },
+                "financeiro_desconto_concedido" when string.IsNullOrWhiteSpace(cfg.ContaDescontoConcedido) => cfg with { ContaDescontoConcedido = deb },
+                _ => cfg,
+            };
+        }
+        return cfg;
     }
 
     public Task GravarConfiguracaoAsync(long empresaId, ConfiguracaoDuplicatas c, CancellationToken ct)

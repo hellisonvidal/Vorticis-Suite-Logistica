@@ -38,7 +38,25 @@ public sealed class RepositorioContabilizacao(NpgsqlDataSource ds) : IRepositori
         while (await r.ReadAsync(ct))
             res.Add(new RegraContabilizacao(r.GetInt64(0), r.GetInt32(1), r.IsDBNull(2) ? null : ModelosExtensions.OperacaoDe(r.GetString(2).Trim()),
                 r.Texto(3), r.LongOuNulo(4), r.Texto(5), r.GetString(6), r.GetString(7), r.GetString(8), r.GetBoolean(9)));
-        return res;
+        await r.CloseAsync();
+
+        // Integração com a Central de Amarração Contábil (contabil.amarracao_modulo): Compras (Entrada) e Faturamento (Saída)
+        await using var cmdCentral = ds.CreateCommand("""
+            SELECT id, prioridade, modulo, filtro, conta_debito, conta_credito, historico_padrao
+              FROM contabil.amarracao_modulo
+             WHERE empresa_id = @e AND ativa
+               AND ((modulo = 'Compras' AND evento = 'compra_nota') OR (modulo = 'Faturamento' AND evento = 'faturamento_venda'))
+             ORDER BY prioridade, id
+            """).Com("e", empresaId);
+        await using var rc = await cmdCentral.ExecuteReaderAsync(ct);
+        while (await rc.ReadAsync(ct))
+        {
+            var op = rc.GetString(2) == "Compras" ? TipoOperacao.Entrada : TipoOperacao.Saida;
+            res.Add(new RegraContabilizacao(-rc.GetInt64(0), rc.GetInt32(1), op, rc.Texto(3), null, null,
+                rc.GetString(4), rc.GetString(5), rc.GetString(6), true));
+        }
+
+        return res.OrderBy(x => x.Prioridade).ThenBy(x => x.Id).ToList();
     }
 
     public Task<long> GravarRegraAsync(long empresaId, RegraContabilizacao g, long contaDebitoId, long contaCreditoId, CancellationToken ct)

@@ -16,19 +16,47 @@ public sealed partial class ServicoFrota
     private async Task<Diaria?> ObterDiariaAsync(long empresa, long id, CancellationToken ct)
         => (await ListarDiariasAsync(empresa, DateOnly.MinValue, DateOnly.MaxValue, null, null, ct)).FirstOrDefault(x => x.Id == id);
 
-    /// <summary>Monta o lançamento da diária paga (ou o motivo de não ser possível).</summary>
+    /// <summary>Monta o lançamento da diária paga (usa a Central de Amarração Contábil se configurada, com fallback para Parâmetros › Frota).</summary>
     private async Task<(LancamentoProposto? Proposta, IReadOnlyList<string> Erros)> MontarLancamentoDiariaAsync(long empresa, Diaria d, CancellationToken ct)
     {
-        var cfg = await ConfiguracaoAsync(empresa, ct);
-        if (!cfg.ContabilizaDiarias) return (null, ["Informe a conta de despesa e a conta de crédito das diárias em Cadastros › Parâmetros › Frota."]);
         if (d.Situacao is not ("PAGA" or "ACERTADA")) return (null, ["Só diárias pagas podem ser contabilizadas."]);
         if (d.ValorPagamento <= 0) return (null, ["O valor da diária é zero."]);
+
         var centro = d.CentroCustoId is { } cc ? await _db.EscalarAsync<string>("SELECT codigo FROM contabil.centro_custo WHERE id = @c", ct, ("c", cc)) : null;
-        var historico = $"Diária nº {d.Numero} – {d.Colaborador}" + (d.FrotaNome is null ? "" : $" ({d.FrotaNome})");
+
+        // 1) Tenta resolver pela Central de Amarração Contábil (Configurações › Contabilidade › Central de amarração contábil)
+        var regrasCentral = await _db.ListarAsync("""
+            SELECT id, modulo, evento, filtro, conta_debito, conta_credito, historico_padrao,
+                   usar_centro_custo_veiculo, modo_integracao, prioridade, ativa
+              FROM contabil.amarracao_modulo
+             WHERE empresa_id = @e AND ativa AND modulo = 'Frotas' AND evento = 'frota_diaria'
+             ORDER BY prioridade, id
+            """, r => new RegraAmarracaoContabil(r.GetInt64(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3),
+                r.GetString(4), r.GetString(5), r.GetString(6), r.GetBoolean(7), r.GetString(8), r.GetInt32(9), r.GetBoolean(10)),
+            ct, ("e", empresa));
+
+        string contaDebito, contaCredito, historico;
+        bool usarCentro = true;
+        if (regrasCentral.Count > 0)
+        {
+            var res = MotorAmarracaoContabil.Resolver(regrasCentral, "Frotas", "frota_diaria",
+                documento: d.Numero.ToString(), participante: d.Colaborador, veiculo: d.FrotaNome, data: d.Data);
+            if (!res.Sucesso) return (null, res.Erros);
+            (contaDebito, contaCredito, historico, usarCentro) = (res.Valor.ContaDebito, res.Valor.ContaCredito, res.Valor.Historico, res.Valor.UsarCentroCustoVeiculo);
+        }
+        else
+        {
+            var cfg = await ConfiguracaoAsync(empresa, ct);
+            if (!cfg.ContabilizaDiarias)
+                return (null, ["Informe a conta de despesa e a conta de crédito das diárias na Central de amarração contábil (ou em Parâmetros › Frota)."]);
+            (contaDebito, contaCredito) = (cfg.ContaDiariaDespesa!, cfg.ContaDiariaCredito!);
+            historico = $"Diária nº {d.Numero} – {d.Colaborador}" + (d.FrotaNome is null ? "" : $" ({d.FrotaNome})");
+        }
+
         IReadOnlyList<PartidaProposta> partidas =
         [
-            new(cfg.ContaDiariaDespesa!, IndicadorDC.D, d.ValorPagamento, historico, centro),
-            new(cfg.ContaDiariaCredito!, IndicadorDC.C, d.ValorPagamento, historico),
+            new(contaDebito, IndicadorDC.D, d.ValorPagamento, historico, usarCentro ? centro : null),
+            new(contaCredito, IndicadorDC.C, d.ValorPagamento, historico),
         ];
         return (new LancamentoProposto(empresa, d.Data, OrigemLancamento.Frota, partidas), []);
     }
