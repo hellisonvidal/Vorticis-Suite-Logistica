@@ -915,6 +915,8 @@ public class TelasTests(BancoDeTeste db, SessaoHeadless headless) : IClassFixtur
             // Lançamentos › Encerramento do exercício
             vm.AbrirCommand.Execute(Telas.Encerramento);
             var enc = vm.Encerramento;
+            await enc.CarregarAsync();
+            Dispatcher.UIThread.RunJobs();
             enc.Ano = 2026;
             await enc.PreverCommand.ExecuteAsync(null);
             Assert.Contains("LUCRO DO EXERCÍCIO: 1.500,00", enc.Previa);
