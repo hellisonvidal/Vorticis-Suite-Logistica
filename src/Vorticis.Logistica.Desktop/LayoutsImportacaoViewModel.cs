@@ -523,10 +523,41 @@ public partial class LayoutsImportacaoViewModel : ModuloViewModel
         }
 
         var faltam = ImportacaoPlanilha.Faltam(destino.Variaveis, mapa);
-        ResumoImportacao = $"{System.IO.Path.GetFileName(caminho)}: {linhas.Count} linha(s) lida(s)."
-            + (faltam.Count > 0 ? $" Colunas obrigatórias não encontradas: {string.Join(", ", faltam)}." : "")
+        ResumoImportacao = $"{System.IO.Path.GetFileName(caminho)}: {linhas.Count} linha(s) carregada(s)."
+            + (faltam.Count > 0 ? $" Colunas obrigatórias não encontradas: {string.Join(", ", faltam)}." : " Clique em \"Validar dados\" para conferir antes de gravar.")
             + (!destino.SuportaImportacaoDireta ? " (Modelo pronto para exportação; importação direta disponível nos cadastros suportados.)" : "");
         OnPropertyChanged(nameof(PodeImportarDados));
+    }
+
+    [RelayCommand]
+    private void ValidarPlanilha()
+    {
+        Erros.Clear();
+        Mensagem = null;
+        if (_tabelaCarregada is null || DestinoSelecionado is not { } destino) { Erros.Add("Carregue uma planilha (.xlsx ou .csv) primeiro."); return; }
+        var mapa = ConstruirMapaParaTabela(_tabelaCarregada);
+        if (ImportacaoPlanilha.Faltam(destino.Variaveis, mapa) is { Count: > 0 } faltam)
+        {
+            Erros.Add($"Colunas obrigatórias ausentes na planilha: {string.Join(", ", faltam)}.");
+            return;
+        }
+        var linhas = ImportacaoPlanilha.Linhas(_tabelaCarregada, mapa);
+        if (linhas.Count == 0) { Erros.Add("A planilha não possui linhas com dados."); return; }
+        var obrigatorios = destino.Variaveis.Where(v => v.Obrigatorio).ToList();
+        var invalidas = new List<string>();
+        foreach (var l in linhas)
+        {
+            var vazios = obrigatorios.Where(v => string.IsNullOrWhiteSpace(l.Texto(v.Chave))).Select(v => v.Rotulo).ToList();
+            if (vazios.Count > 0)
+                invalidas.Add($"Linha {l.Numero}: campo(s) obrigatório(s) em branco ({string.Join(", ", vazios)}).");
+        }
+        foreach (var e in invalidas.Take(30)) Erros.Add(e);
+        if (invalidas.Count > 30) Erros.Add($"... e mais {invalidas.Count - 30} linha(s) com pendência.");
+        var validas = linhas.Count - invalidas.Count;
+        ResumoImportacao = $"{System.IO.Path.GetFileName(ArquivoImportacao)}: validação concluída — {validas} válida(s) de {linhas.Count} linha(s)"
+            + (invalidas.Count > 0 ? $", {invalidas.Count} com pendência." : ". Dados conferidos e prontos para gravar no sistema.");
+        if (invalidas.Count == 0)
+            Mensagem = $"Validação OK: todas as {linhas.Count} linha(s) estão válidas. Clique em \"Gravar dados no sistema\" para importar.";
     }
 
     [RelayCommand]

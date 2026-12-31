@@ -97,8 +97,9 @@
         <StackPanel Spacing="6">
           <WrapPanel Orientation="Horizontal">
             <TextBlock Text="Importar dados usando este layout:" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,10,4" />
-            <Button Content="Escolher planilha (.xlsx / .csv)..." Click="EscolherPlanilha" Margin="0,0,8,4" />
-            <Button Content="Importar dados" Classes="accent" Command="{Binding ImportarPlanilhaCommand}"
+            <Button Content="1. Carregar planilha (.xlsx / .csv)..." Click="EscolherPlanilha" Margin="0,0,6,4" />
+            <Button Content="2. Validar dados" Command="{Binding ValidarPlanilhaCommand}" Margin="0,0,6,4" />
+            <Button Content="3. Gravar dados no sistema" Classes="accent" Command="{Binding ImportarPlanilhaCommand}"
                     IsEnabled="{Binding PodeImportarDados}" Margin="0,0,10,4" />
             <TextBlock Text="{Binding ResumoImportacao}" FontSize="12" Foreground="#334155" VerticalAlignment="Center" TextWrapping="Wrap" />
           </WrapPanel>

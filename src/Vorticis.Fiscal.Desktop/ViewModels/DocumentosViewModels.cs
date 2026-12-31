@@ -13,6 +13,30 @@ namespace Vorticis.Fiscal.Desktop.ViewModels;
 
 public sealed record ResultadoImportacaoLinha(string Arquivo, string Situacao, string Numero, string Operacao, string Valor, string Mensagem);
 
+/// <summary>Nota fiscal lida em memória para conferência e manutenção antes de gravar no banco.</summary>
+public sealed partial class NotaPreImportacaoLinha(
+    string arquivo, byte[] conteudo, string modelo, string serie, string numero, string data,
+    string participante, decimal valorTotal, decimal icms, decimal ipi, decimal pisCofins,
+    string cfop, bool valida, string status) : ObservableObject
+{
+    public string Arquivo { get; } = arquivo;
+    public byte[] Conteudo { get; } = conteudo;
+    public string Modelo { get; } = modelo;
+    public string Serie { get; } = serie;
+    public string Numero { get; } = numero;
+    public string Data { get; } = data;
+    public string Participante { get; } = participante;
+    public decimal ValorTotalNum { get; } = valorTotal;
+    public string Total => Numeros.Moeda(ValorTotalNum);
+    public string Icms => Numeros.MoedaOuVazio(icms);
+    public string Ipi => Numeros.MoedaOuVazio(ipi);
+    public string PisCofins => Numeros.MoedaOuVazio(pisCofins);
+    public string Cfop { get; } = cfop;
+    public bool Valida { get; } = valida;
+    public string Status { get; } = status;
+    [ObservableProperty] private bool _marcada = valida;
+}
+
 /// <summary>Repassa o andamento da importação à tela no máximo a cada 100 ms (milhares de arquivos não inundam a fila de eventos).</summary>
 internal sealed class ProgressoLimitado(Action<ProgressoImportacao> aplicar) : IProgress<ProgressoImportacao>
 {
@@ -30,23 +54,44 @@ internal sealed class ProgressoLimitado(Action<ProgressoImportacao> aplicar) : I
 
 /// <summary>
 /// Documentos fiscais › Importação de XML: arquivos, vários arquivos, pastas (com subpastas) ou .zip (inclusive com subpastas) com NF-e, NFC-e e
-/// NFS-e nacional. Roda em segundo plano (a tela continua livre), com barra de progresso, cancelamento e resumo final exportável. Também é usada
-/// dentro de Lançamentos › Documentos fiscais › Entrada e Saída, que reage ao evento <see cref="Concluida"/>.
+/// NFS-e nacional. Permite carregar as notas para conferência e manutenção (zerar tributos/CFOP) antes de gravar no sistema.
 /// </summary>
 public partial class ImportacaoXmlViewModel(IContexto contexto) : ModuloViewModel(contexto)
 {
     public ObservableCollection<ResultadoImportacaoLinha> Resultados { get; } = [];
+    public ObservableCollection<NotaPreImportacaoLinha> NotasCarregadas { get; } = [];
 
     [ObservableProperty] private string _pasta = "";
     [ObservableProperty] private bool _incluirSubpastas = true;
     [ObservableProperty] private string _resumo = "";
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PodeIniciar))] [NotifyCanExecuteChangedFor(nameof(CancelarCommand))] private bool _importando;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PodeIniciar), nameof(PodeSalvarCarregadas))] [NotifyCanExecuteChangedFor(nameof(CancelarCommand))] private bool _importando;
     [ObservableProperty] private double _percentual;
     [ObservableProperty] private bool _indeterminado;
     [ObservableProperty] private string _andamento = "";
     [ObservableProperty] private bool _temResumo;
     /// <summary>Fornecedor/cliente cadastrado a partir do XML: completar com a consulta pública do CNPJ (como no cadastro de clientes e fornecedores).</summary>
     [ObservableProperty] private bool _completarPeloCnpj = true;
+
+    // Pré-carga / conferência e manutenção antes da gravação
+    [ObservableProperty] private string _resumoPreCarga = "";
+    [ObservableProperty] private bool _selecionarTodasCarregadas = true;
+    [ObservableProperty] private bool _preZerarIcms;
+    [ObservableProperty] private bool _preZerarIcmsSt;
+    [ObservableProperty] private bool _preZerarIpi;
+    [ObservableProperty] private bool _preZerarPis;
+    [ObservableProperty] private bool _preZerarCofins;
+    [ObservableProperty] private bool _preZerarIss;
+    [ObservableProperty] private bool _preRecalcularContabil;
+    [ObservableProperty] private string _preNovoCfop = "";
+    [ObservableProperty] private string _preNovoCstIcms = "";
+
+    public bool TemNotasCarregadas => NotasCarregadas.Count > 0;
+    public bool PodeSalvarCarregadas => PodeIniciar && TemNotasCarregadas;
+
+    partial void OnSelecionarTodasCarregadasChanged(bool value)
+    {
+        foreach (var n in NotasCarregadas.Where(x => x.Valida)) n.Marcada = value;
+    }
 
     /// <summary>Resultado da última importação concluída (ou interrompida).</summary>
     public ResultadoImportacao? Ultimo { get; private set; }
@@ -63,6 +108,147 @@ public partial class ImportacaoXmlViewModel(IContexto contexto) : ModuloViewMode
     {
         OnPropertyChanged(nameof(PodeImportar));
         OnPropertyChanged(nameof(PodeIniciar));
+        OnPropertyChanged(nameof(PodeSalvarCarregadas));
+    }
+
+    /// <summary>Carrega arquivos .xml/.zip em memória para conferência e manutenção antes de gravar no banco.</summary>
+    public void CarregarArquivosParaConferencia(IReadOnlyList<string> caminhos)
+    {
+        Erros.Clear();
+        Mensagem = null;
+        NotasCarregadas.Clear();
+        foreach (var caminho in caminhos)
+        {
+            try
+            {
+                var ext = Path.GetExtension(caminho).ToLowerInvariant();
+                if (ext == ".zip")
+                {
+                    using var zip = System.IO.Compression.ZipFile.OpenRead(caminho);
+                    foreach (var entry in zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name) && e.Name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        using var ms = new MemoryStream();
+                        using var es = entry.Open();
+                        es.CopyTo(ms);
+                        AdicionarPreCarga($"{Path.GetFileName(caminho)}/{entry.Name}", ms.ToArray());
+                    }
+                }
+                else if (ext == ".xml")
+                {
+                    AdicionarPreCarga(Path.GetFileName(caminho), File.ReadAllBytes(caminho));
+                }
+            }
+            catch (Exception ex)
+            {
+                NotasCarregadas.Add(new NotaPreImportacaoLinha(Path.GetFileName(caminho), [], "", "", "", "", "", 0, 0, 0, 0, "", false, $"Erro ao ler: {ex.Message}"));
+            }
+        }
+        AtualizarResumoPreCarga();
+    }
+
+    [RelayCommand]
+    private void CarregarPastaParaConferencia()
+    {
+        Erros.Clear();
+        if (string.IsNullOrWhiteSpace(Pasta) || !Directory.Exists(Pasta)) { Erros.Add("Selecione uma pasta existente."); return; }
+        var opcao = IncluirSubpastas ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
+        var arquivos = Directory.EnumerateFiles(Pasta.Trim(), "*.*", opcao)
+            .Where(f => f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (arquivos.Count == 0) { Erros.Add("Nenhum arquivo .xml ou .zip encontrado na pasta selecionada."); return; }
+        CarregarArquivosParaConferencia(arquivos);
+    }
+
+    [RelayCommand]
+    private void LimparCarregadas()
+    {
+        NotasCarregadas.Clear();
+        AtualizarResumoPreCarga();
+    }
+
+    private void AdicionarPreCarga(string nomeArquivo, byte[] bytes)
+    {
+        switch (LeitorXmlFiscal.Ler(bytes))
+        {
+            case LeituraDocumento ld:
+            {
+                var d = ld.Documento;
+                var cfops = string.Join(", ", d.Itens.Select(i => i.Cfop).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().Take(3));
+                NotasCarregadas.Add(new NotaPreImportacaoLinha(
+                    nomeArquivo, bytes, d.Modelo.Rotulo(), d.Serie, d.Numero, d.DataLivro.ToString("dd/MM/yyyy"),
+                    d.Emitente.Nome ?? d.Destinatario?.Nome ?? "",
+                    d.Totais.Total, d.Totais.Icms, d.Totais.Ipi, d.Totais.Pis + d.Totais.Cofins,
+                    cfops, true, "Pronta para gravar"));
+                break;
+            }
+            case LeituraCancelamento lc:
+                NotasCarregadas.Add(new NotaPreImportacaoLinha(nomeArquivo, bytes, "Evento", "", lc.Chave[^9..], "", "Cancelamento", 0, 0, 0, 0, "", true, "Evento de cancelamento"));
+                break;
+            case LeituraInvalida inv:
+                NotasCarregadas.Add(new NotaPreImportacaoLinha(nomeArquivo, bytes, "", "", "", "", "", 0, 0, 0, 0, "", false, inv.Motivo));
+                break;
+            default:
+                NotasCarregadas.Add(new NotaPreImportacaoLinha(nomeArquivo, bytes, "", "", "", "", "", 0, 0, 0, 0, "", false, "XML não reconhecido."));
+                break;
+        }
+    }
+
+    private void AtualizarResumoPreCarga()
+    {
+        OnPropertyChanged(nameof(TemNotasCarregadas));
+        OnPropertyChanged(nameof(PodeSalvarCarregadas));
+        var validas = NotasCarregadas.Where(n => n.Valida).ToList();
+        var erros = NotasCarregadas.Count - validas.Count;
+        ResumoPreCarga = NotasCarregadas.Count == 0
+            ? ""
+            : $"{NotasCarregadas.Count} arquivo(s) carregado(s) para conferência · {validas.Count} válido(s) · Total {Numeros.Moeda(validas.Sum(x => x.ValorTotalNum))}"
+              + (erros > 0 ? $" · {erros} com erro de leitura" : "")
+              + ". Confira os dados, marque eventuais manutenções e clique em \"Gravar notas conferidas no sistema\".";
+    }
+
+    [RelayCommand]
+    private async Task SalvarNotasCarregadasAsync()
+    {
+        var selecionadas = NotasCarregadas.Where(n => n.Marcada && n.Valida).ToList();
+        if (selecionadas.Count == 0) { Erros.Clear(); Erros.Add("Marque ao menos uma nota válida na grade de conferência para gravar."); return; }
+
+        var op = new OpcoesManutencaoNotas(
+            ZerarIcms: PreZerarIcms, ZerarIcmsSt: PreZerarIcmsSt, ZerarIpi: PreZerarIpi,
+            ZerarPis: PreZerarPis, ZerarCofins: PreZerarCofins, ZerarIss: PreZerarIss,
+            RecalcularValorContabil: PreRecalcularContabil,
+            NovoCfop: string.IsNullOrWhiteSpace(PreNovoCfop) ? null : PreNovoCfop.Trim(),
+            NovoCstIcms: string.IsNullOrWhiteSpace(PreNovoCstIcms) ? null : PreNovoCstIcms.Trim());
+
+        var arquivos = selecionadas.Select(s => new ArquivoXml(s.Arquivo, s.Conteudo)).ToList();
+        await ExecutarLoteAsync((svc, empresa, usuario, progresso, ct) => svc.ImportarAsync(empresa, arquivos, usuario, progresso, ct));
+
+        // Se o usuário marcou manutenção pré-importação, aplica automaticamente nas notas recém-importadas
+        if (op.TemAlgumaAcao && Ultimo is { Importados: > 0 } ult
+            && Contexto.App is { } app && Contexto.EmpresaId is { } emp && Contexto.Sessao is { } sessao)
+        {
+            var chaves = ult.Arquivos.Where(a => a.Situacao == SituacaoImportacao.Importado && !string.IsNullOrWhiteSpace(a.Chave))
+                                     .Select(a => a.Chave!).Distinct().ToArray();
+            if (chaves.Length > 0)
+            {
+                await using var conn = await app.DataSource.OpenConnectionAsync();
+                await using var cmd = new Npgsql.NpgsqlCommand("SELECT id FROM fiscal.documento WHERE empresa_id = @e AND chave_acesso = ANY(@c)", conn);
+                cmd.Parameters.AddWithValue("e", emp);
+                cmd.Parameters.AddWithValue("c", chaves);
+                var ids = new List<long>();
+                await using (var r = await cmd.ExecuteReaderAsync())
+                    while (await r.ReadAsync()) ids.Add(r.GetInt64(0));
+                if (ids.Count > 0)
+                {
+                    var manut = await app.Fiscal().ManutencaoLote.AplicarAsync(emp, ids, op, sessao.Id);
+                    if (manut.Sucesso) Mensagem = (Mensagem ?? "") + $" Manutenção aplicada: {manut.Valor.Resumo}";
+                    else foreach (var err in manut.Erros) Erros.Add(err);
+                }
+            }
+        }
+
+        NotasCarregadas.Clear();
+        AtualizarResumoPreCarga();
     }
 
     [RelayCommand]

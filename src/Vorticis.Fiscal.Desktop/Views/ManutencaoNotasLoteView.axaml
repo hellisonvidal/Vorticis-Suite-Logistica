@@ -8,7 +8,7 @@
   <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="10" RowSpacing="6">
     <!-- Cabeçalho e filtros -->
     <StackPanel Grid.Row="0" Spacing="6">
-      <TextBlock Classes="titulo" Text="Utilitários – Manutenção em lote de notas fiscais" />
+      <TextBlock Classes="titulo" Text="Utilitários – Manutenção de documentos" />
       <WrapPanel Orientation="Horizontal">
         <TextBlock Text="Período" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
         <CalendarDatePicker SelectedDate="{Binding Inicio}" Width="135" Margin="0,0,6,4" />

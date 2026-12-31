@@ -206,6 +206,14 @@ O módulo **Configurações** centraliza as configurações de todos os módulos
 2. Informe opcionalmente um **Filtro** (ex.: CFOP `1102` ou tipo de despesa), as contas analíticas de **Débito** e **Crédito**, o **Histórico padrão** (com marcadores `{DOCUMENTO}`, `{PARTICIPANTE}`, `{VEICULO}`, `{DATA}`), o **Modo de integração** (*Em lote* ou *On-line*) e se deve atribuir automaticamente o **Centro de Custo do Veículo/Frota**.
 3. Use o **Simulador de resolução contábil** na própria tela para testar qual regra vence na hierarquia e conferir a partida `D / C` gerada.
 
+## Conferência e contabilização de documentos
+
+**Onde fica:** módulo **Compras** › *Utilitários › Conferência e contabilização de documentos*.
+
+1. Filtre por período, fornecedor/número e situação (*Todos*, *Somente pendentes* ou *Somente contabilizadas*) e clique em **Consultar**.
+2. Os documentos aparecem diferenciados por cor: **verde** para contabilizados e **amarelo** para pendentes de contabilização.
+3. Para os pendentes, informe **Conta Débito** e/ou **Conta Crédito** e clique em **Aplicar conta (individual / lote)**, depois em **Contabilizar selecionadas**.
+
 ## Quem pode usar cada área
 
 As permissões são as dos perfis de acesso (módulo **Configurações** › *Sistema › Usuários* e *Perfis de acesso*): cada tela continua exigindo a função da sua área (ex.: Frota › Manutenção, Financeiro › Contas a pagar, Contábil › Lançamentos). Assim, o motorista-chefe pode trabalhar só no módulo Frotas, o comprador só em Compras e o financeiro só no módulo Financeiro, no mesmo programa; os módulos sem nenhuma função liberada mostram as telas bloqueadas.

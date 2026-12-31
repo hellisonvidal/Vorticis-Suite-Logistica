@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Vorticis.Desktop.Comum.Views"
+             xmlns:l="using:Vorticis.Logistica.Desktop"
+             x:Class="Vorticis.Logistica.Desktop.ConferenciaContabilComprasView"
+             x:DataType="l:ConferenciaContabilComprasViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="10" RowSpacing="8">
+    <!-- Cabeçalho e filtros -->
+    <StackPanel Grid.Row="0" Spacing="6">
+      <TextBlock Classes="titulo" Text="Utilitários – Conferência e contabilização de documentos" />
+      <WrapPanel Orientation="Horizontal">
+        <TextBlock Text="Período" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+        <CalendarDatePicker SelectedDate="{Binding Inicio}" Width="135" Margin="0,0,6,4" />
+        <TextBlock Text="a" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4" />
+        <CalendarDatePicker SelectedDate="{Binding Fim}" Width="135" Margin="0,0,10,4" />
+        <ComboBox ItemsSource="{x:Static l:ConferenciaContabilComprasViewModel.FiltrosSituacao}"
+                  SelectedIndex="{Binding SituacaoFiltro}" Width="190" Margin="0,0,10,4" />
+        <TextBox Text="{Binding TextoFiltro}" Width="210" Watermark="Fornecedor, CNPJ ou nº da nota" Margin="0,0,8,4" />
+        <Button Content="Consultar" Classes="accent" Command="{Binding ConsultarCommand}" Margin="0,0,0,4" />
+      </WrapPanel>
+    </StackPanel>
+
+    <!-- Legenda por cores + seleção rápida -->
+    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+      <Border Background="#DCFCE7" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,0,8,4">
+        <TextBlock Text="● Contabilizada" Foreground="#166534" FontWeight="SemiBold" FontSize="12" />
+      </Border>
+      <Border Background="#FEF3C7" BorderBrush="#FCD34D" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,0,14,4">
+        <TextBlock Text="● Pendente de contabilização" Foreground="#92400E" FontWeight="SemiBold" FontSize="12" />
+      </Border>
+      <Button Content="Selecionar pendentes" Command="{Binding SelecionarPendentesCommand}" Margin="0,0,6,4" />
+      <Button Content="Limpar seleção" Command="{Binding LimparSelecaoCommand}" Margin="0,0,12,4" />
+      <TextBlock Text="{Binding Resumo}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Foreground="#1F3A5F" />
+    </WrapPanel>
+
+    <!-- Grade de documentos com badge colorido de status -->
+    <DataGrid Grid.Row="2" ItemsSource="{Binding Documentos}" SelectedItem="{Binding Selecionado}"
+              AutoGenerateColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
+      <DataGrid.Columns>
+        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding Marcada}" Width="50" />
+        <DataGridTemplateColumn Header="Situação contábil" Width="130">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate x:DataType="l:DocumentoConferenciaLinha">
+              <Border Background="{Binding CorFundoStatus}" CornerRadius="4" Padding="8,2" Margin="4,2" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Status}" Foreground="{Binding CorTextoStatus}" FontWeight="SemiBold" FontSize="11.5" />
+              </Border>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Data" Binding="{Binding Data}" IsReadOnly="True" Width="95" />
+        <DataGridTextColumn Header="Nota" Binding="{Binding Nota}" IsReadOnly="True" Width="90" />
+        <DataGridTextColumn Header="Série" Binding="{Binding Serie}" IsReadOnly="True" Width="60" />
+        <DataGridTextColumn Header="Fornecedor" Binding="{Binding Fornecedor}" IsReadOnly="True" Width="*" MinWidth="180" />
+        <DataGridTextColumn Header="Valor" Binding="{Binding Valor}" IsReadOnly="True" Width="110" />
+        <DataGridTextColumn Header="Conta Débito" Binding="{Binding ContaDebito}" IsReadOnly="True" Width="120" />
+        <DataGridTextColumn Header="Conta Crédito" Binding="{Binding ContaCredito}" IsReadOnly="True" Width="120" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <!-- Painel de atribuição individual ou em lote + contabilização -->
+    <Border Grid.Row="3" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="10">
+      <StackPanel Spacing="6">
+        <TextBlock Text="Definir conta contábil para pendentes (individualmente na nota selecionada ou em lote nas notas marcadas):"
+                   FontWeight="SemiBold" FontSize="12.5" />
+        <WrapPanel Orientation="Horizontal">
+          <StackPanel Margin="0,0,10,4">
+            <TextBlock Text="Conta Débito (analítica)" FontSize="11" Foreground="#475569" />
+            <TextBox Text="{Binding ContaDebito}" Width="160" Watermark="ex.: 1.1.04.001" />
+          </StackPanel>
+          <StackPanel Margin="0,0,10,4">
+            <TextBlock Text="Conta Crédito (analítica)" FontSize="11" Foreground="#475569" />
+            <TextBox Text="{Binding ContaCredito}" Width="160" Watermark="ex.: 2.1.01.001" />
+          </StackPanel>
+          <Button Content="Aplicar conta (individual / lote)" Command="{Binding AplicarContasCommand}"
+                  VerticalAlignment="Bottom" Margin="0,0,8,4" />
+          <Button Content="Contabilizar selecionadas" Classes="accent" Command="{Binding ContabilizarSelecionadasCommand}"
+                  VerticalAlignment="Bottom" Margin="0,0,0,4" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <c:MensagensView Grid.Row="4" />
+  </Grid>
+</UserControl>

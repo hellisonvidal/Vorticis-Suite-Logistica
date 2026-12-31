@@ -9,6 +9,17 @@ public partial class ImportacaoXmlView : UserControl
 {
     public ImportacaoXmlView() => InitializeComponent();
 
+    private async void CarregarArquivosConferencia(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ImportacaoXmlViewModel vm || TopLevel.GetTopLevel(this) is not { } top) return;
+        try
+        {
+            var caminhos = await SelecaoXml.ArquivosAsync(top);
+            if (caminhos.Count > 0) vm.CarregarArquivosParaConferencia(caminhos);
+        }
+        catch (Exception ex) { vm.Erros.Add(ErrosInesperados.Registrar(ex)); }
+    }
+
     private async void EscolherArquivos(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ImportacaoXmlViewModel vm || TopLevel.GetTopLevel(this) is not { } top) return;

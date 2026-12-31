@@ -59,8 +59,9 @@ public partial class DuplicatasViewModel : ModuloViewModel
     /// <summary>Tela de um tipo só (Contas a pagar ou Contas a receber): o tipo não aparece para escolher.</summary>
     public TipoDuplicata? TipoFixo { get; }
     public bool EscolheTipo => TipoFixo is null;
-    /// <summary>A inclusão/edição manual de nova duplicata fica disponível fora do módulo Compras (ex.: Financeiro, Fiscal, Gerencial).</summary>
+    /// <summary>A inclusão/edição manual de nova duplicata e as baixas ficam fora do módulo Compras (exclusivas do Financeiro/Fiscal/Gerencial).</summary>
     public bool PermiteNovaDuplicata => Contexto is not MainViewModelBase m || !string.Equals(m.Modulo.NomeCurto, "Compras", StringComparison.OrdinalIgnoreCase);
+    public bool PermiteBaixa => PermiteNovaDuplicata;
     public string TituloTela => TipoFixo switch
     {
         TipoDuplicata.Pagar => "Contas a pagar",

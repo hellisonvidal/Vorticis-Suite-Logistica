@@ -74,7 +74,7 @@
         </StackPanel>
       </Expander>
 
-      <Expander Header="Baixa (pagamento ou recebimento)" IsExpanded="True">
+      <Expander Header="Baixa (pagamento ou recebimento)" IsExpanded="True" IsVisible="{Binding PermiteBaixa}">
         <StackPanel Spacing="4" IsEnabled="{Binding PodeBaixar}">
           <TextBlock Text="Para uma duplicata: selecione-a na lista, ajuste os valores e use Baixar selecionada. Para várias: marque-as na primeira coluna e use Baixar marcadas (baixa o saldo total de cada uma)."
                      FontSize="11" Foreground="#5A6478" TextWrapping="Wrap" />

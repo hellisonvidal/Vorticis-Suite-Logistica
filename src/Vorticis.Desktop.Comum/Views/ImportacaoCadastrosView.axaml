@@ -31,10 +31,12 @@
     <DockPanel Grid.Row="2" Grid.Column="2">
       <TextBlock DockPanel.Dock="Top" Text="{Binding Resumo}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,4" />
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+        <Button Content="Validar dados" Command="{Binding ValidarPlanilhaCommand}" IsEnabled="{Binding PodeImportar}"
+                ToolTip.Tip="Verifica todas as linhas carregadas antes de gravar no sistema" />
         <Button Content="Atualizar prévia" Command="{Binding AtualizarPreviaCommand}" />
         <Button Content="Gravar layout" Command="{Binding SalvarLayoutCommand}"
                 ToolTip.Tip="Guarda as colunas escolhidas para a próxima planilha deste cadastro" />
-        <Button Content="Importar" Classes="accent" Command="{Binding ImportarCommand}" IsEnabled="{Binding PodeImportar}" />
+        <Button Content="Gravar no sistema" Classes="accent" Command="{Binding ImportarCommand}" IsEnabled="{Binding PodeImportar}" />
       </StackPanel>
       <Border BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="4" Padding="6">
         <ScrollViewer>

@@ -41,7 +41,7 @@
     <DataGrid x:Name="ListaNotas" Grid.Row="3" g:GradesFiscais.Ajustar="True" ItemsSource="{Binding Lista}" SelectedItem="{Binding Selecionada}"
               AutoGenerateColumns="False" DoubleTapped="AoDuploClique" KeyDown="AoTeclarLista">
       <DataGrid.Columns>
-        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding Marcada}" Width="50" />
+        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding Marcada}" Width="70" />
         <DataGridTextColumn Header="Data" Binding="{ReflectionBinding Data}" IsReadOnly="True" Width="95" />
         <DataGridTextColumn Header="Modelo" Binding="{ReflectionBinding Modelo}" IsReadOnly="True" Width="75" />
         <DataGridTextColumn Header="Série" Binding="{ReflectionBinding Serie}" IsReadOnly="True" Width="60" />

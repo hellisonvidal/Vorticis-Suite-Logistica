@@ -127,10 +127,20 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Transporte").Filhos!, i => i.Chave == TelasComuns.EmissaoFiscal);
         Assert.Contains(todos[7].Menus.Single(m => Sem(m) == "Sistema").Filhos!, i => i.Chave == TelasComuns.Atualizacao);
         Assert.All(todos, vm => Assert.IsType<ParametrosEmissaoLogisticaViewModel>(vm.ViewModelDaTela(TelasComuns.EmissaoFiscal)));
-        // Compras: compras, estoque e o financeiro das compras (contas a pagar)
-        Assert.Equal(["Pedidos de compra", "Notas fiscais de entrada", "Importação de XML", "Notas de compra da manutenção", "-", "_Estoque"],
+        // Compras: compras, estoque, utilitários (manutenção + conferência contábil), contas a pagar (sem baixas) e relatórios de compras/tributos
+        Assert.Equal(["Pedidos de compra", "Notas fiscais de entrada", "Importação de XML", "-", "_Estoque"],
                      todos[3].Menus.Single(m => Sem(m) == "Compras").Filhos!.Select(i => i.Titulo));
+        Assert.Equal(["Manutenção de documentos", "Conferência e contabilização de documentos"],
+                     todos[3].Menus.Single(m => Sem(m) == "Utilitários").Filhos!.Select(i => i.Titulo));
         Assert.Equal(["Contas a pagar"], todos[3].Menus.Single(m => Sem(m) == "Financeiro").Filhos!.Select(i => i.Titulo));
+        var cpCompras = Assert.IsType<Fiscal.Desktop.ViewModels.ContasPagarViewModel>(todos[3].ViewModelDaTela(Fiscal.Desktop.ViewModels.Telas.ContasPagar));
+        Assert.False(cpCompras.PermiteNovaDuplicata);
+        Assert.False(cpCompras.PermiteBaixa);
+        var relCompras = Folhas(todos[3].Menus.Single(m => Sem(m) == "Relatórios").Filhos!).Select(i => i.Titulo).ToList();
+        Assert.DoesNotContain("Relatório de pagamentos", relCompras);
+        Assert.Contains("Livro de Registro de Entradas", relCompras);
+        Assert.Contains("Livro de Apuração do ICMS", relCompras);
+        Assert.Contains("Resumo por CFOP", relCompras);
         Assert.Equal(["Contas a receber", "-", "Consórcios", "Financiamentos", "-", "Conciliação bancária"],
                      todos[4].Menus.Single(m => m.Titulo == "_Contas").Filhos!.Select(f => f.Titulo));
         Assert.Equal(["Bens financiados e consorciados", "-", "Cadastro de bens", "Cálculo e lançamento da depreciação"],
@@ -171,7 +181,8 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         Em(2, FT.Ctes, FT.Manifestos, FT.Faturas, Erp.Desktop.ViewModels.ErpTelas.PedidosVenda, Fiscal.Desktop.ViewModels.Telas.NotaSaida,
            Fiscal.Desktop.ViewModels.Telas.EmissaoNfe, Fiscal.Desktop.ViewModels.Telas.Nfse, Fiscal.Desktop.ViewModels.Telas.EmissaoNfse);
         Em(3, Erp.Desktop.ViewModels.ErpTelas.PedidosCompra, Fiscal.Desktop.ViewModels.Telas.NotaEntrada, Erp.Desktop.ViewModels.ErpTelas.Estoque,
-           Fiscal.Desktop.ViewModels.Telas.ContasPagar, Fiscal.Desktop.ViewModels.Telas.Produtos, Fiscal.Desktop.ViewModels.Telas.RegrasFiscais, FT.Notas);
+           Fiscal.Desktop.ViewModels.Telas.ContasPagar, Fiscal.Desktop.ViewModels.Telas.Produtos, Fiscal.Desktop.ViewModels.Telas.RegrasFiscais,
+           ConferenciaContabilComprasViewModel.ChaveTela);
         Em(4, Fiscal.Desktop.ViewModels.Telas.ContasReceber, Fiscal.Desktop.ViewModels.Telas.ConciliacaoDuplicatas,
            TelasComuns.ContasBancarias, FT.Financiamentos, FT.Consorcios, FT.BensContratos, ViewModels.Telas.Bens);
         Em(5, Erp.Desktop.ViewModels.ErpTelas.Painel, FT.Painel, CentralOperacionalViewModel.ChaveTela);

@@ -97,11 +97,46 @@ public partial class ImportacaoCadastrosViewModel(IContexto contexto) : ModuloVi
         Previa.Clear();
         if (_tabela is null || Definicao is not { } def) return;
         var linhas = ImportacaoPlanilha.Linhas(_tabela, Mapa());
-        foreach (var l in linhas.Take(8))
+        foreach (var l in linhas.Take(12))
             Previa.Add($"Linha {l.Numero}: " + string.Join(" · ", def.Campos.Where(c => l.Texto(c.Chave) is not null).Select(c => $"{c.Rotulo}: {l.Texto(c.Chave)}")));
         var faltam = ImportacaoPlanilha.Faltam(def.Campos, Mapa());
-        Resumo = $"{System.IO.Path.GetFileName(Arquivo)}: {linhas.Count} linha(s) com dados." +
-                 (faltam.Count > 0 ? $" Falta escolher a coluna de: {string.Join(", ", faltam)}." : " Confira a prévia e clique em Importar.");
+        Resumo = $"{System.IO.Path.GetFileName(Arquivo)}: {linhas.Count} linha(s) carregada(s)." +
+                 (faltam.Count > 0 ? $" Falta escolher a coluna de: {string.Join(", ", faltam)}." : " Clique em \"Validar dados\" para conferir a exatidão antes de gravar.");
+    }
+
+    [RelayCommand]
+    private void ValidarPlanilha()
+    {
+        Erros.Clear();
+        Mensagem = null;
+        if (_tabela is null || Definicao is not { } def) { Erros.Add("Carregue uma planilha (.xlsx ou .csv) primeiro."); return; }
+        var mapa = Mapa();
+        if (ImportacaoPlanilha.Faltam(def.Campos, mapa) is { Count: > 0 } faltam)
+        {
+            Erros.Add($"Colunas obrigatórias não mapeadas: {string.Join(", ", faltam)}.");
+            return;
+        }
+        var linhas = ImportacaoPlanilha.Linhas(_tabela, mapa);
+        if (linhas.Count == 0) { Erros.Add("A planilha não possui linhas com dados."); return; }
+
+        var obrigatorios = def.Campos.Where(c => c.Obrigatorio).ToList();
+        var invalidas = new List<string>();
+        foreach (var l in linhas)
+        {
+            var vazios = obrigatorios.Where(c => string.IsNullOrWhiteSpace(l.Texto(c.Chave))).Select(c => c.Rotulo).ToList();
+            if (vazios.Count > 0)
+                invalidas.Add($"Linha {l.Numero}: campo(s) obrigatório(s) em branco ({string.Join(", ", vazios)}).");
+        }
+
+        AtualizarPrevia();
+        foreach (var e in invalidas.Take(30)) Erros.Add(e);
+        if (invalidas.Count > 30) Erros.Add($"... e mais {invalidas.Count - 30} linha(s) com pendência.");
+
+        var validas = linhas.Count - invalidas.Count;
+        Resumo = $"{System.IO.Path.GetFileName(Arquivo)}: validação concluída — {validas} válida(s) de {linhas.Count} linha(s)"
+               + (invalidas.Count > 0 ? $", {invalidas.Count} com pendência (veja abaixo)." : ". Dados prontos para gravar no sistema.");
+        if (invalidas.Count == 0)
+            Mensagem = $"Validação OK: todas as {linhas.Count} linha(s) estão válidas. Clique em \"Gravar no sistema\" para concluir.";
     }
 
     [RelayCommand]

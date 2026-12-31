@@ -20,9 +20,13 @@
           <StackPanel Spacing="8">
             <TextBlock Text="1. Arquivo individual, vários XMLs ou .ZIP" FontWeight="SemiBold" FontSize="13.5" Foreground="#0F172A" />
             <TextBlock FontSize="12" Foreground="#475569" TextWrapping="Wrap"
-                       Text="Escolha um único arquivo .xml, vários arquivos selecionados ou um pacote .zip. A importação inicia automaticamente após a seleção." />
-            <Button Content="Selecionar arquivo(s) XML ou .zip..." Click="EscolherArquivos" IsEnabled="{Binding PodeIniciar}"
-                    Classes="accent" HorizontalAlignment="Left" Padding="14,7" />
+                       Text="Carregue os XMLs para conferir valores e aplicar manutenção (zerar tributos/CFOP) antes de gravar, ou importe direto." />
+            <WrapPanel Orientation="Horizontal">
+              <Button Content="Carregar arquivo(s) para conferência..." Click="CarregarArquivosConferencia" IsEnabled="{Binding PodeIniciar}"
+                      Classes="accent" Padding="12,6" Margin="0,0,6,4" />
+              <Button Content="Importar direto..." Click="EscolherArquivos" IsEnabled="{Binding PodeIniciar}"
+                      Padding="10,6" Margin="0,0,0,4" />
+            </WrapPanel>
           </StackPanel>
         </Border>
 
@@ -31,19 +35,73 @@
           <StackPanel Spacing="8">
             <TextBlock Text="2. Pasta inteira do computador" FontWeight="SemiBold" FontSize="13.5" Foreground="#0F172A" />
             <TextBlock FontSize="12" Foreground="#475569" TextWrapping="Wrap"
-                       Text="Selecione uma pasta para importar todos os arquivos XML contidos nela (com opção de percorrer subpastas)." />
+                       Text="Selecione uma pasta para carregar todos os XMLs para conferência (com opção de subpastas) e gravar quando estiver OK." />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
               <TextBox Grid.Column="0" Text="{Binding Pasta}" Watermark="Ex.: C:\XML\NotasFiscais" />
               <Button Grid.Column="1" Content="Escolher pasta..." Click="EscolherPasta" IsEnabled="{Binding !Importando}" />
             </Grid>
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <CheckBox Content="Incluir subpastas" IsChecked="{Binding IncluirSubpastas}" VerticalAlignment="Center" />
-              <Button Content="Importar pasta selecionada" Command="{Binding ImportarPastaCommand}" IsEnabled="{Binding PodeIniciar}"
-                      Classes="accent" Padding="14,6" />
-            </StackPanel>
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox Content="Incluir subpastas" IsChecked="{Binding IncluirSubpastas}" VerticalAlignment="Center" Margin="0,0,10,4" />
+              <Button Content="Carregar pasta para conferência" Command="{Binding CarregarPastaParaConferenciaCommand}" IsEnabled="{Binding PodeIniciar}"
+                      Classes="accent" Padding="12,6" Margin="0,0,6,4" />
+              <Button Content="Importar pasta direto" Command="{Binding ImportarPastaCommand}" IsEnabled="{Binding PodeIniciar}"
+                      Padding="10,6" Margin="0,0,0,4" />
+            </WrapPanel>
           </StackPanel>
         </Border>
       </Grid>
+
+      <!-- Conferência e manutenção antes da gravação -->
+      <Border Background="#FFFFFF" BorderBrush="#94A3B8" BorderThickness="1" CornerRadius="6" Padding="10"
+              IsVisible="{Binding TemNotasCarregadas}">
+        <StackPanel Spacing="6">
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Text="Notas carregadas para conferência e manutenção (ainda não gravadas):"
+                       FontWeight="SemiBold" FontSize="13" Foreground="#0F172A" VerticalAlignment="Center" Margin="0,0,12,4" />
+            <CheckBox Content="Selecionar todas" IsChecked="{Binding SelecionarTodasCarregadas}" VerticalAlignment="Center" Margin="0,0,10,4" />
+            <Button Content="Limpar lista" Command="{Binding LimparCarregadasCommand}" Margin="0,0,8,4" />
+            <Button Content="Gravar notas conferidas no sistema" Classes="accent" Command="{Binding SalvarNotasCarregadasCommand}"
+                    IsEnabled="{Binding PodeSalvarCarregadas}" Padding="14,6" Margin="0,0,0,4" />
+          </WrapPanel>
+          <TextBlock Text="{Binding ResumoPreCarga}" FontSize="12" FontWeight="SemiBold" Foreground="#1F3A5F" TextWrapping="Wrap" />
+
+          <DataGrid g:GradesFiscais.Ajustar="True" ItemsSource="{Binding NotasCarregadas}" AutoGenerateColumns="False" CanUserSortColumns="False" Height="175" GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+              <DataGridCheckBoxColumn Header="Sel." Binding="{Binding Marcada}" Width="70" />
+              <DataGridTextColumn Header="Modelo" Binding="{Binding Modelo}" IsReadOnly="True" Width="68" />
+              <DataGridTextColumn Header="Série" Binding="{Binding Serie}" IsReadOnly="True" Width="55" />
+              <DataGridTextColumn Header="Número" Binding="{Binding Numero}" IsReadOnly="True" Width="85" />
+              <DataGridTextColumn Header="Data" Binding="{Binding Data}" IsReadOnly="True" Width="90" />
+              <DataGridTextColumn Header="Fornecedor / Emitente" Binding="{Binding Participante}" IsReadOnly="True" Width="*" MinWidth="160" />
+              <DataGridTextColumn Header="CFOP" Binding="{Binding Cfop}" IsReadOnly="True" Width="80" />
+              <DataGridTextColumn Header="Total" Binding="{Binding Total}" IsReadOnly="True" Width="95" />
+              <DataGridTextColumn Header="ICMS" Binding="{Binding Icms}" IsReadOnly="True" Width="85" />
+              <DataGridTextColumn Header="IPI" Binding="{Binding Ipi}" IsReadOnly="True" Width="80" />
+              <DataGridTextColumn Header="PIS+COFINS" Binding="{Binding PisCofins}" IsReadOnly="True" Width="95" />
+              <DataGridTextColumn Header="Situação" Binding="{Binding Status}" IsReadOnly="True" Width="135" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="4" Padding="8">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Manutenção opcional ao gravar (aplicada automaticamente nas notas marcadas):" FontWeight="SemiBold" FontSize="12" />
+              <WrapPanel Orientation="Horizontal">
+                <CheckBox Content="Zerar ICMS" IsChecked="{Binding PreZerarIcms}" Margin="0,0,10,4" />
+                <CheckBox Content="Zerar ICMS-ST" IsChecked="{Binding PreZerarIcmsSt}" Margin="0,0,10,4" />
+                <CheckBox Content="Zerar IPI" IsChecked="{Binding PreZerarIpi}" Margin="0,0,10,4" />
+                <CheckBox Content="Zerar PIS" IsChecked="{Binding PreZerarPis}" Margin="0,0,10,4" />
+                <CheckBox Content="Zerar COFINS" IsChecked="{Binding PreZerarCofins}" Margin="0,0,10,4" />
+                <CheckBox Content="Zerar ISS" IsChecked="{Binding PreZerarIss}" Margin="0,0,10,4" />
+                <CheckBox Content="Recalcular vl. contábil" IsChecked="{Binding PreRecalcularContabil}" Margin="0,0,12,4" />
+                <TextBlock Text="CFOP:" VerticalAlignment="Center" FontSize="12" Margin="0,0,4,4" />
+                <TextBox Text="{Binding PreNovoCfop}" Width="70" MaxLength="4" Watermark="ex.: 1102" Margin="0,0,8,4" />
+                <TextBlock Text="CST ICMS:" VerticalAlignment="Center" FontSize="12" Margin="0,0,4,4" />
+                <TextBox Text="{Binding PreNovoCstIcms}" Width="65" MaxLength="3" Watermark="ex.: 090" Margin="0,0,0,4" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
 
       <c:MensagensView />
     </StackPanel>

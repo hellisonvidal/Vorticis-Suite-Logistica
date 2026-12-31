@@ -105,6 +105,9 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         catalogo.Instancia("AmarracaoContabilLogistica", m => new AmarracaoContabilViewModel(m),
                 aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
             .Tela(AmarracaoContabilViewModel.ChaveTela, "Configurações › Contabilidade › Central de amarração contábil", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
+        catalogo.Instancia("ConferenciaContabilComprasLogistica", m => new ConferenciaContabilComprasViewModel(m),
+                aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
+            .Tela(ConferenciaContabilComprasViewModel.ChaveTela, "Utilitários › Conferência e contabilização de documentos", m => m.TemAcessoNaEmpresa, v => v.CarregarAsync());
     }
 
     /// <summary>Áreas dos gráficos deste módulo (Relatórios › Gráficos e Relatórios › BI); vazio = sem gráficos; null = todas (Gestão).</summary>
@@ -198,14 +201,21 @@ public abstract class ModuloLogistica(params IModuloDesktop[] partes) : ModuloCo
         ItemMenu.Tela("Manutenções preventivas", T.RelPreventivas),
         ItemMenu.Tela("Histórico de manutenção por veículo", T.RelHistoricoManutencao));
 
-    /// <summary>Relatórios das compras: compras, notas de compra da manutenção, contas a pagar e pagamentos.</summary>
+    /// <summary>Relatórios das compras: resumo de compras.</summary>
     protected IReadOnlyList<ItemMenu> RelatoriosCompras() =>
-        [.. De(Gerencial, ItemMenu.Tela("Relatório de compras", Ft.ResumoCompras)),
-         .. De(Frota, ItemMenu.Tela("Notas fiscais de compra (manutenção)", T.RelNotas))];
+        De(Gerencial, ItemMenu.Tela("Relatório de compras", Ft.ResumoCompras));
 
+    /// <summary>Contas a pagar do módulo Compras (sem relatório de pagamentos, que é exclusivo do Financeiro).</summary>
     protected IReadOnlyList<ItemMenu> RelatoriosContasPagar() => De(Gerencial,
-        ItemMenu.Tela("Relatório de contas a pagar", Ft.RelDuplicatasPagar),
-        ItemMenu.Tela("Relatório de pagamentos", Ft.RelPagamentos));
+        ItemMenu.Tela("Relatório de contas a pagar", Ft.RelDuplicatasPagar));
+
+    /// <summary>Relatórios referentes a tributos no módulo Compras (livros, apurações, CFOP e retenções).</summary>
+    protected IReadOnlyList<ItemMenu> RelatoriosTributosCompras() => De(Fiscal,
+        ItemMenu.Tela("Livro de Registro de Entradas", Ft.LivroEntradas),
+        ItemMenu.Tela("Livro de Apuração do ICMS", Ft.LivroApuracaoIcms),
+        ItemMenu.Tela("Livro de Apuração do IPI", Ft.LivroApuracaoIpi),
+        ItemMenu.Tela("Resumo por CFOP", Ft.ResumoCfop),
+        ItemMenu.Tela("Retenções (IRRF, CSRF, INSS, ISS)", Ft.Retencoes));
 
     /// <summary>Menu Integrações dos módulos operacionais (exceto Configurações), para criar, exportar e usar layouts de planilhas.</summary>
     protected static ItemMenu MenuIntegracoes() => ItemMenu.Submenu("_Integrações",
@@ -352,16 +362,18 @@ public sealed class ModuloCompras() : ModuloLogistica(Gerencial, Fiscal, Frota, 
                 ItemMenu.Tela("Pedidos de compra", E.ViewModels.ErpTelas.PedidosCompra),
                 ItemMenu.Tela("Notas fiscais de entrada", Ft.NotaEntrada),
                 ItemMenu.Tela("Importação de XML", Ft.ImportacaoXml)),
-            .. De(Frota, ItemMenu.Tela("Notas de compra da manutenção", T.Notas)),
             ItemMenu.Separador,
             .. De(Gerencial, ItemMenu.Submenu("_Estoque", ItemMenu.Tela("Posição e movimentos", E.ViewModels.ErpTelas.Estoque))),
         ]),
-        .. De(Fiscal, ItemMenu.Submenu("_Utilitários",
-            ItemMenu.Tela("Manutenção em lote de notas fiscais (zerar bases e tributos)", Ft.ManutencaoNotasLote))),
-        // o financeiro das compras: as contas a pagar aos fornecedores (as baixas e a conciliação seguem no Financeiro)
+        ItemMenu.Submenu("_Utilitários",
+        [
+            .. De(Fiscal, ItemMenu.Tela("Manutenção de documentos", Ft.ManutencaoNotasLote)),
+            ItemMenu.Tela("Conferência e contabilização de documentos", ConferenciaContabilComprasViewModel.ChaveTela),
+        ]),
+        // o financeiro das compras: geração e consulta das contas a pagar (as baixas e o relatório de pagamentos ficam no Financeiro)
         .. De(Gerencial, ItemMenu.Submenu("F_inanceiro", ItemMenu.Tela("Contas a pagar", Ft.ContasPagar))),
         MenuIntegracoes(),
-        Relatorios(RelatoriosCompras(), RelatoriosContasPagar()),
+        Relatorios(RelatoriosCompras(), RelatoriosContasPagar(), RelatoriosTributosCompras()),
     ];
 }
 

@@ -232,6 +232,6 @@ public sealed class ModuloFiscal : IModuloDesktop
             .Tela(Telas.RelPosicaoDuplicatas, "Relatórios › Duplicatas › Posição por vencimento", m => m.Pode(Permissao.FiscalRelatorios));
         c.Instancia("ManutencaoNotasLote", m => new ManutencaoNotasLoteViewModel(m), atualizarPermissoes: v => v.AtualizarPermissoes(),
                     aoTrocarEmpresa: (v, ativa) => ativa ? v.CarregarAsync() : Task.CompletedTask)
-            .Tela(Telas.ManutencaoNotasLote, "Utilitários › Manutenção em lote de notas fiscais", m => m.Pode(Permissao.FiscalDocumentosImportar), v => v.CarregarAsync());
+            .Tela(Telas.ManutencaoNotasLote, "Utilitários › Manutenção de documentos", m => m.Pode(Permissao.FiscalDocumentosImportar), v => v.CarregarAsync());
     }
 }
