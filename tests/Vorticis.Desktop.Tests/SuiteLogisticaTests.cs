@@ -115,7 +115,7 @@ public class SuiteLogisticaTests(BancoDeTeste db, SessaoHeadless headless) : ICl
         await db.App.Perfis.ConcluirConfiguracaoInicialAsync(new Vorticis.Domain.Seguranca.SessaoUsuario(adm, "admin_teste", "Admin", true, false), TestContext.Current.CancellationToken);
         var empresa = await db.EscalarAsync<long>("SELECT COALESCE((SELECT id FROM core.empresa WHERE cnpj = '11444777000161'), 0)");
         if (empresa == 0) empresa = await db.CriarEmpresaAsync("11444777000161");
-        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE, modulo_erp = TRUE, modulo_fiscal = TRUE, modulo_contabil = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
+        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE, modulo_erp = TRUE, modulo_fiscal = TRUE, modulo_contabil = TRUE, configuracao_inicial_concluida = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
     }
 
     /// <summary>Entra na Suite pelo módulo principal; o login vale para todos os módulos.</summary>

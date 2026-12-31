@@ -227,3 +227,4 @@ relatorioscustomizados=13-logistica.md#relatorios-customizados-por-modulo
 layoutsimportacao=13-logistica.md#layouts-de-importacao-de-planilhas
 amarracaocontabil=13-logistica.md#central-de-amarracao-contabil
 conferenciacontabilcompras=13-logistica.md#conferencia-e-contabilizacao-de-documentos
+configuracaoinicial=13-logistica.md#configuracao-inicial-obrigatoria

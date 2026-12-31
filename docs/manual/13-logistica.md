@@ -214,6 +214,10 @@ O módulo **Configurações** centraliza as configurações de todos os módulos
 2. Os documentos aparecem diferenciados por cor: **verde** para contabilizados e **amarelo** para pendentes de contabilização.
 3. Para os pendentes, informe **Conta Débito** e/ou **Conta Crédito** e clique em **Aplicar conta (individual / lote)**, depois em **Contabilizar selecionadas**.
 
+## Configuração inicial obrigatória
+
+Na primeira instalação do sistema (empresa nova sem configuração concluída), o assistente de **Configuração inicial** é exibido automaticamente ao administrador para definir módulos ativos, centros de custo, máscaras contábeis, amarração de centro de custos por frota e otimização do banco de dados (`ANALYZE`). Você pode reabrir esse assistente a qualquer momento em **Configurações › Sistema › Assistente de configuração inicial**.
+
 ## Quem pode usar cada área
 
 As permissões são as dos perfis de acesso (módulo **Configurações** › *Sistema › Usuários* e *Perfis de acesso*): cada tela continua exigindo a função da sua área (ex.: Frota › Manutenção, Financeiro › Contas a pagar, Contábil › Lançamentos). Assim, o motorista-chefe pode trabalhar só no módulo Frotas, o comprador só em Compras e o financeiro só no módulo Financeiro, no mesmo programa; os módulos sem nenhuma função liberada mostram as telas bloqueadas.

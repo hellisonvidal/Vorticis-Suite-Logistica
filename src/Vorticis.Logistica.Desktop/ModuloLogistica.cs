@@ -595,6 +595,7 @@ public sealed class ModuloConfiguracoes() : ModuloLogistica(Frota, Gerencial, Fi
             ItemMenu.Tela("Conexão com o banco de dados", TelasComuns.Conexao),
             ItemMenu.Tela("Backup e restauração", TelasComuns.Backup),
             ItemMenu.Tela("Configurações gerais", TelasComuns.ConfiguracoesGerais),
+            ItemMenu.Tela("Assistente de configuração inicial", TelasComuns.ConfiguracaoInicial),
             ItemMenu.Separador,
             ItemMenu.Tela("Atualizar sistema", TelasComuns.Atualizacao),
         ]),

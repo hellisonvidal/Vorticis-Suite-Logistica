@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Vorticis.Desktop.Comum.ViewModels"
+             xmlns:v="using:Vorticis.Desktop.Comum.Views"
+             x:Class="Vorticis.Desktop.Comum.Views.ConfiguracaoInicialView"
+             x:DataType="vm:ConfiguracaoInicialViewModel">
+  <ScrollViewer Padding="12">
+    <StackPanel Spacing="12" MaxWidth="860" HorizontalAlignment="Left">
+      <Border IsVisible="{Binding Obrigatoria}" Background="#FFF6E0" BorderBrush="#E8C66A" BorderThickness="1" CornerRadius="6" Padding="12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Configuração inicial obrigatória" FontWeight="Bold" FontSize="14" Foreground="#7A5200" />
+          <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#5C4000"
+                     Text="Para garantir a melhor performance, integridade entre módulos e rastreabilidade contábil/operacional, conclua os parâmetros essenciais abaixo antes de iniciar o uso do sistema." />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="titulo" Text="Assistente de configuração inicial do sistema" />
+
+      <!-- 1. Empresa e Módulos -->
+      <Border BorderBrush="#D0D8E4" BorderThickness="1" CornerRadius="6" Padding="12" Background="White">
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <TextBlock Text="1. Empresa ativa e módulos habilitados" FontWeight="SemiBold" Foreground="#1F3A5F" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="Editar dados da empresa" Command="{Binding AbrirCadastroEmpresaCommand}" />
+          </DockPanel>
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <TextBlock Text="{Binding EmpresaNome, StringFormat='Empresa: {0}'}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding EmpresaCnpj, StringFormat='CNPJ: {0}'}" Foreground="#475569" />
+            <TextBlock Text="{Binding EmpresaUf, StringFormat='UF: {0}'}" Foreground="#475569" />
+          </StackPanel>
+          <WrapPanel Orientation="Horizontal">
+            <CheckBox Content="Contabilidade" IsChecked="{Binding ModuloContabil}" Margin="0,0,18,0" />
+            <CheckBox Content="Fiscal / Compras / Financeiro" IsChecked="{Binding ModuloFiscal}" Margin="0,0,18,0" />
+            <CheckBox Content="Frotas / Transporte" IsChecked="{Binding ModuloFrota}" Margin="0,0,18,0" />
+            <CheckBox Content="Gestão / ERP" IsChecked="{Binding ModuloErp}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- 2. Contabilidade e Centros de Custo -->
+      <Border BorderBrush="#D0D8E4" BorderThickness="1" CornerRadius="6" Padding="12" Background="White">
+        <StackPanel Spacing="8">
+          <TextBlock Text="2. Contabilidade e Centros de Custo" FontWeight="SemiBold" Foreground="#1F3A5F" />
+          <CheckBox Content="Ativar controle por Centros de Custo (recomendado para análise por frota e resultado)" IsChecked="{Binding UsaCentroCusto}" />
+          <CheckBox Content="Usar plano de contas com participantes (clientes/fornecedores detalhados na conta)" IsChecked="{Binding UsaParticipantes}" />
+          <Grid ColumnDefinitions="190,180,24,190,180" RowDefinitions="Auto">
+            <TextBlock Text="Máscara do plano de contas" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding MascaraPlano}" Watermark="9.9.99.999" />
+            <TextBlock Grid.Column="3" Text="Máscara de centros de custo" VerticalAlignment="Center" />
+            <TextBox Grid.Column="4" Text="{Binding MascaraCentroCusto}" Watermark="9.99.999" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 3. Frotas e Logística -->
+      <Border BorderBrush="#D0D8E4" BorderThickness="1" CornerRadius="6" Padding="12" Background="White">
+        <StackPanel Spacing="8">
+          <TextBlock Text="3. Frotas, Transporte e Logística" FontWeight="SemiBold" Foreground="#1F3A5F" />
+          <CheckBox Content="Utilizar centro de custos por frota (criar/vincular e herdar automaticamente em veículos e diárias)" IsChecked="{Binding UsarCentroCustoPorFrota}" />
+          <Grid ColumnDefinitions="210,100,24,210,100" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <TextBlock Text="Antecedência de avisos (dias)" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding DiasAviso}" />
+            <TextBlock Grid.Column="3" Text="Tolerância de consumo (%)" VerticalAlignment="Center" />
+            <TextBox Grid.Column="4" Text="{Binding ToleranciaConsumo}" />
+            <TextBlock Grid.Row="1" Text="Fator rodoviário (rotas)" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding FatorRodoviario}" />
+            <TextBlock Grid.Row="1" Grid.Column="3" Text="Velocidade média (km/h)" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding VelocidadeMedia}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 4. Fiscal e Otimização de Performance -->
+      <Border BorderBrush="#D0D8E4" BorderThickness="1" CornerRadius="6" Padding="12" Background="White">
+        <StackPanel Spacing="8">
+          <TextBlock Text="4. Fiscal, Compras e Performance do Banco de Dados" FontWeight="SemiBold" Foreground="#1F3A5F" />
+          <CheckBox Content="Habilitar centro de custo na escrituração de notas fiscais (Compras e Faturamento)" IsChecked="{Binding FiscalUsaCentroCusto}" />
+          <CheckBox Content="Executar otimização de estatísticas e índices do PostgreSQL (ANALYZE) ao concluir" IsChecked="{Binding OtimizarBanco}" />
+          <TextBlock Text="{Binding ResumoIntegridade}" FontSize="11.5" Foreground="#475569" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button Content="Salvar configurações, otimizar e liberar sistema" Classes="accent" Command="{Binding ConcluirCommand}" Padding="16,8" FontWeight="SemiBold" />
+      </StackPanel>
+
+      <v:MensagensView />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

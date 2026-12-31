@@ -287,7 +287,7 @@ public class LogisticaTests(SessaoHeadless headless, Vorticis.Infra.Tests.BancoD
         var adm = await db.AdminAsync();
         await db.App.Perfis.ConcluirConfiguracaoInicialAsync(new SessaoUsuario(adm, "admin_teste", "Admin", true, false), TestContext.Current.CancellationToken);
         var empresa = await db.CriarEmpresaAsync("27183946000359");
-        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
+        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE, configuracao_inicial_concluida = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
         var ct = TestContext.Current.CancellationToken;
         var ok = await ForaDaSessao(headless.Sessao.Dispatch(async () =>
         {

@@ -78,6 +78,8 @@ public static class TelasComuns
     /// <summary>Cadastros › Parâmetros: cada módulo registra a sua tela com esta chave.</summary>
     public const string Parametros = "parametros";
     public const string ConfiguracoesGerais = "configuracoesgerais";
+    /// <summary>Assistente obrigatório de configuração inicial na instalação (também acessível em Configurações › Sistema).</summary>
+    public const string ConfiguracaoInicial = "configuracaoinicial";
     /// <summary>Integrações › Exportar › Contabilização em lote (pendências dos módulos quando a empresa contabiliza em lote).</summary>
     public const string ContabilizacaoLote = "contabilizacaolote";
     public const string Certificados = "certificados";
@@ -108,6 +110,7 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
     private IConsultaCnpj? _consultaCnpj;
     private IConsultaInscricaoEstadual? _consultaIe;
     private bool _configuracaoInicialPendente;
+    private bool _configuracaoEmpresaPendente;
     private bool _implantacao;
     private readonly CatalogoTelas _catalogo = new();
     private readonly Dictionary<string, object> _instancias = [];
@@ -252,6 +255,8 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
             .Tela(TelasComuns.Backup, "Configurações › Backup e restauração", Admin, v => v.CarregarAsync());
         c.Instancia(nameof(ConfiguracoesGerais), m => new ConfiguracoesGeraisViewModel(m))
             .Tela(TelasComuns.ConfiguracoesGerais, "Configurações › Configurações gerais", Admin, v => v.CarregarAsync());
+        c.Instancia("ConfiguracaoInicial", m => new ConfiguracaoInicialViewModel(m))
+            .Tela(TelasComuns.ConfiguracaoInicial, "Configurações › Assistente de configuração inicial", Admin, v => v.CarregarAsync());
         c.Instancia(nameof(Certificados), m => new CertificadosViewModel(m))
             .Tela(TelasComuns.Certificados, "Configurações › Certificados digitais", m => m.Sessao?.Administrador == true, v => v.CarregarAsync());
         c.Instancia(nameof(Licenca), m => new LicencaViewModel(m))
@@ -574,8 +579,28 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
             Abrir(TelasComuns.Perfis);
             Status = "Configuração inicial: defina os perfis de acesso dos usuários para liberar o sistema.";
         }
+        else if (await VerificarConfiguracaoEmpresaPendenteAsync())
+        {
+            _configuracaoEmpresaPendente = true;
+            AbrirCommand.NotifyCanExecuteChanged();
+            Abrir(TelasComuns.ConfiguracaoInicial);
+            Status = "Configuração inicial obrigatória: conclua os parâmetros essenciais de performance e módulos para liberar o sistema.";
+        }
         else AbrirInicio();
         AvisarSessaoPronta();
+    }
+
+    private async Task<bool> VerificarConfiguracaoEmpresaPendenteAsync()
+    {
+        if (Sessao?.Administrador != true || App is null || EmpresaSelecionada is not { } emp) return false;
+        try
+        {
+            await using var con = await App.DataSource.OpenConnectionAsync();
+            await using var cmd = new Npgsql.NpgsqlCommand("SELECT configuracao_inicial_concluida FROM core.empresa WHERE id = @e", con);
+            cmd.Parameters.AddWithValue("e", emp.Id);
+            return await cmd.ExecuteScalarAsync() is false;
+        }
+        catch { return false; }
     }
 
     /// <summary>Tela inicial; no Escritório sem nenhum escritório cadastrado (primeiro uso), o cadastro do escritório.</summary>
@@ -593,6 +618,29 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
     {
         _configuracaoInicialPendente = false;
         CentralUsuarios.AtualizarAcesso();
+        AbrirCommand.NotifyCanExecuteChanged();
+        FecharTodasAsJanelas();
+        _ = Disparar(async () =>
+        {
+            if (await VerificarConfiguracaoEmpresaPendenteAsync())
+            {
+                _configuracaoEmpresaPendente = true;
+                AbrirCommand.NotifyCanExecuteChanged();
+                Abrir(TelasComuns.ConfiguracaoInicial);
+                Status = "Configuração inicial obrigatória: conclua os parâmetros essenciais de performance e módulos para liberar o sistema.";
+                return;
+            }
+            AbrirInicio();
+            AtualizarStatus();
+            AvisarSessaoPronta();
+        });
+    }
+
+    public async Task AoConcluirConfiguracaoInicialEmpresaAsync()
+    {
+        _configuracaoEmpresaPendente = false;
+        await RecarregarEmpresasAsync();
+        await ((IContexto)this).AtualizarRecursosAsync();
         AbrirCommand.NotifyCanExecuteChanged();
         FecharTodasAsJanelas();
         AbrirInicio();
@@ -617,6 +665,7 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
         FecharTodasAsJanelas();
         Logado = false;
         _configuracaoInicialPendente = false;
+        _configuracaoEmpresaPendente = false;
         EmpresasPermitidas.Clear();
         EmpresaSelecionada = null;
         _permissoes = PermissoesEfetivas.Nenhuma;
@@ -649,6 +698,7 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
         _permissoes = App is not null && Sessao is not null && EmpresaSelecionada is not null
             ? await App.Autorizador.ObterAsync(Sessao.Id, EmpresaSelecionada.Id)
             : PermissoesEfetivas.Nenhuma;
+        _configuracaoEmpresaPendente = Logado && !_implantacao && !_configuracaoInicialPendente && await VerificarConfiguracaoEmpresaPendenteAsync();
         AbrirCommand.NotifyCanExecuteChanged();
         AtualizarPermissoesModulos();
         AtualizarStatus();
@@ -664,7 +714,7 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
             def.AtualizarPermissoes!(_instancias[def.Nome]);
     }
 
-    private void AbrirPrimeiraPermitida() => Abrir(PodeAbrir(TelasComuns.Inicio) ? TelasComuns.Inicio : TelasComuns.Perfis);
+    private void AbrirPrimeiraPermitida() => Abrir(PodeAbrir(TelasComuns.Inicio) ? TelasComuns.Inicio : _configuracaoEmpresaPendente ? TelasComuns.ConfiguracaoInicial : TelasComuns.Perfis);
 
     // ------------------------------------------------------------------ permissões e navegação
 
@@ -676,9 +726,11 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
     public bool PodeAbrir(string? tela) => Logado && tela is not null && _catalogo.Telas.TryGetValue(tela, out var def) && !_chavesBloqueadas.Contains(tela)
         && (_implantacao
             ? tela is TelasComuns.Usuarios or TelasComuns.Sobre or TelasComuns.Manual or TelasComuns.ManualContextual
-            : !_configuracaoInicialPendente
-                ? def.Pode(this)
-                : tela is TelasComuns.Perfis or TelasComuns.Sobre or TelasComuns.AlterarSenha or TelasComuns.Usuarios or TelasComuns.Manual or TelasComuns.ManualContextual);
+            : _configuracaoInicialPendente
+                ? tela is TelasComuns.Perfis or TelasComuns.Sobre or TelasComuns.AlterarSenha or TelasComuns.Usuarios or TelasComuns.Manual or TelasComuns.ManualContextual
+                : _configuracaoEmpresaPendente
+                    ? tela is TelasComuns.ConfiguracaoInicial or TelasComuns.Empresas or TelasComuns.Sobre or TelasComuns.Manual or TelasComuns.ManualContextual
+                    : def.Pode(this));
 
     /// <summary>A chave pertence a uma tela registrada (comum ou do módulo)?</summary>
     public bool ConheceTela(string chave) => _catalogo.Telas.ContainsKey(chave);

@@ -39,6 +39,7 @@ public sealed class TemplatesComuns : IDataTemplate
         [typeof(PreferenciasMenuViewModel)] = () => new PreferenciasMenuView(),
         [typeof(ContabilizacaoLoteViewModel)] = () => new ContabilizacaoLoteView(),
         [typeof(ImportacaoCadastrosViewModel)] = () => new ImportacaoCadastrosView(),
+        [typeof(ConfiguracaoInicialViewModel)] = () => new ConfiguracaoInicialView(),
     };
 
     public bool Match(object? data) => data is ParametrosViewModel or GraficoViewModel || (data is not null && Mapa.ContainsKey(data.GetType()));
