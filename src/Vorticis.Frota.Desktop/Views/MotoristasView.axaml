@@ -12,11 +12,12 @@
         <DataGridTextColumn Header="Validade" Binding="{ReflectionBinding Validade}" Width="95" />
         <DataGridTextColumn Header="Situação da CNH" Binding="{ReflectionBinding SituacaoCnh}" Width="150" />
         <DataGridTextColumn Header="Telefone" Binding="{ReflectionBinding Telefone}" Width="120" />
+        <DataGridTextColumn Header="Centro de custo" Binding="{ReflectionBinding CentroCusto}" Width="160" />
         <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="75" />
       </DataGrid.Columns>
     </DataGrid>
     <StackPanel fp:FormularioPopup.Titulo="Motorista" Grid.Row="1" Grid.Column="2" Spacing="6" IsEnabled="{Binding PodeEditar}">
-      <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+      <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
         <TextBlock Classes="rotulo" Text="Código" />
         <TextBox Grid.Column="1" Text="{Binding Codigo}" Width="90" HorizontalAlignment="Left" />
         <TextBlock Grid.Row="1" Classes="rotulo" Text="Nome" />
@@ -31,7 +32,9 @@
         <CalendarDatePicker Grid.Row="5" Grid.Column="1" SelectedDate="{Binding Validade}" Width="140" />
         <TextBlock Grid.Row="6" Classes="rotulo" Text="Telefone" />
         <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Telefone}" Width="160" HorizontalAlignment="Left" />
-        <CheckBox Grid.Row="7" Grid.Column="1" Content="Motorista ativo" IsChecked="{Binding Ativo}" />
+        <TextBlock Grid.Row="7" Classes="rotulo" Text="Centro de custo" />
+        <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding CentrosOpcoes}" SelectedItem="{Binding CentroCusto}" HorizontalAlignment="Stretch" />
+        <CheckBox Grid.Row="8" Grid.Column="1" Content="Motorista ativo" IsChecked="{Binding Ativo}" />
       </Grid>
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Button Content="Novo motorista" Command="{Binding NovoCommand}" />

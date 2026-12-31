@@ -73,10 +73,12 @@
         </Grid>
 
         <TextBlock Classes="secao" Text="Contabilidade" />
-        <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto" RowSpacing="6" IsEnabled="{Binding EmEdicao}">
+        <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" IsEnabled="{Binding EmEdicao}">
           <TextBlock Classes="rotulo" Text="Conta contábil" />
-          <TextBox Grid.Column="1" Text="{Binding Conta}" Watermark="código ou reduzido (opcional)" Width="260" HorizontalAlignment="Left" />
-          <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+          <TextBox Grid.Column="1" Text="{Binding Conta}" Watermark="código ou reduzido (F5: pesquisar)" Width="260" HorizontalAlignment="Left" v:SeletorContaContabil.PesquisaF5="True" />
+          <TextBlock Grid.Row="1" Classes="rotulo" Text="Centro de custo padrão" />
+          <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding CentrosOpcoes}" SelectedItem="{Binding CentroCusto}" Width="320" HorizontalAlignment="Left" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
             <CheckBox Content="Participante" IsChecked="{Binding ControleConta}" IsEnabled="{Binding UsaParticipantes}"
                       ToolTip.Tip="Alocado dentro da conta contábil acima: os lançamentos nela informam este participante" />
             <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"

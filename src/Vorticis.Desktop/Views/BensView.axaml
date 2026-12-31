@@ -87,11 +87,11 @@
         <TextBlock Text="Contas contábeis" FontWeight="SemiBold" Foreground="#1F3A5F" Margin="0,6,0,0" />
         <Grid ColumnDefinitions="128,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" IsEnabled="{Binding EmEdicao}">
           <TextBlock Classes="rotulo" Text="Conta do bem" />
-          <TextBox Grid.Column="1" Text="{Binding ContaBem}" Watermark="código ou reduzido" />
+          <TextBox Grid.Column="1" Text="{Binding ContaBem}" Watermark="código ou reduzido" c:SeletorContaContabil.PesquisaF5="True" />
           <TextBlock Grid.Row="1" Classes="rotulo" Text="Deprec. acumulada" />
-          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaAcumulada}" Watermark="código ou reduzido" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaAcumulada}" Watermark="código ou reduzido" c:SeletorContaContabil.PesquisaF5="True" />
           <TextBlock Grid.Row="2" Classes="rotulo" Text="Despesa" />
-          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ContaDespesa}" Watermark="código ou reduzido" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ContaDespesa}" Watermark="código ou reduzido" c:SeletorContaContabil.PesquisaF5="True" />
         </Grid>
 
         <TextBlock Text="Baixa" FontWeight="SemiBold" Foreground="#1F3A5F" Margin="0,6,0,0" />

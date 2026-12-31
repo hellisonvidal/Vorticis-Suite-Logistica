@@ -10,6 +10,7 @@ namespace Vorticis.Desktop.Comum.ViewModels;
 public abstract partial class ModuloViewModel(IContexto contexto) : ObservableObject
 {
     protected IContexto Contexto { get; } = contexto;
+    internal IContexto ContextoInterno => Contexto;
 
     public ObservableCollection<string> Erros { get; } = [];
 

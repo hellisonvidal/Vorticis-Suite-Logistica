@@ -20,9 +20,9 @@
           <TextBlock Grid.Column="4" Text="Prioridade" VerticalAlignment="Center" />
           <NumericUpDown Grid.Column="5" Value="{Binding Prioridade}" Minimum="1" Maximum="9999" FormatString="0" Width="110" />
           <TextBlock Grid.Row="1" Text="Conta débito" VerticalAlignment="Center" />
-          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Debito}" Watermark="ex.: 1.1.02.001" Width="170" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Debito}" Watermark="ex.: 1.1.02.001" Width="170" c:SeletorContaContabil.PesquisaF5="True" />
           <TextBlock Grid.Row="1" Grid.Column="2" Text="Conta crédito" VerticalAlignment="Center" />
-          <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Credito}" Watermark="ex.: 3.1.01.001" Width="120" />
+          <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding Credito}" Watermark="ex.: 3.1.01.001" Width="120" c:SeletorContaContabil.PesquisaF5="True" />
           <TextBlock Grid.Row="1" Grid.Column="4" Text="Participante" VerticalAlignment="Center" />
           <TextBox Grid.Row="1" Grid.Column="5" Text="{Binding Participante}" Watermark="código, nome ou CNPJ (opcional)" Width="240" />
           <TextBlock Grid.Row="2" Text="Histórico" VerticalAlignment="Center" />

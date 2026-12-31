@@ -64,6 +64,13 @@ public abstract partial class ParticipantesViewModel(IContexto contexto, bool fo
     /// <summary>Alocado como participante dentro da conta contábil (plano com participantes).</summary>
     [ObservableProperty] private bool _controleConta;
     [ObservableProperty] private bool _usaParticipantes;
+    public ObservableCollection<CentroCustoOpcao> CentrosOpcoes { get; } = [];
+    [ObservableProperty] private CentroCustoOpcao? _centroCusto;
+
+    public sealed record CentroCustoOpcao(long? Id, string Texto)
+    {
+        public override string ToString() => Texto;
+    }
 
     public string TituloLista => Fornecedores ? "Fornecedores cadastrados" : "Clientes cadastrados";
     public string TituloFormulario => (Fornecedores ? "Fornecedor" : "Cliente") + (EmInclusao ? " — inclusão" : Modo == ModoCadastro.Alteracao ? " — alteração" : "");
@@ -87,7 +94,13 @@ public abstract partial class ParticipantesViewModel(IContexto contexto, bool fo
         var g = NovaGeracao();
         var lista = await app.Participantes.ListarAsync(empresa, sessao.Id);
         var usa = await app.Participantes.UsaParticipantesAsync(empresa);
+        var centros = await app.PlanoContas.ListarCentrosAsync(empresa, sessao.Id);
         if (!EhAtual(g)) return;
+        CentrosOpcoes.Clear();
+        CentrosOpcoes.Add(new CentroCustoOpcao(null, "(nenhum)"));
+        foreach (var c in centros.Where(c => c.Ativo && c.Analitico).OrderBy(c => c.Codigo, StringComparer.Ordinal))
+            CentrosOpcoes.Add(new CentroCustoOpcao(c.Id, $"{c.Codigo} – {c.Descricao}"));
+        CentroCusto ??= CentrosOpcoes.FirstOrDefault();
         UsaParticipantes = usa;
         _todos = lista;
         Filtrar();
@@ -129,6 +142,7 @@ public abstract partial class ParticipantesViewModel(IContexto contexto, bool fo
         (Cep, Logradouro, Numero, Complemento, Bairro) = (Domain.Comum.Formato.Cep(p?.Cep), p?.Logradouro ?? "", p?.Numero ?? "", p?.Complemento ?? "", p?.Bairro ?? "");
         (Cliente, Fornecedor, Conta, Ativo, ControleConta) =
             (p?.Cliente ?? !Fornecedores, p?.Fornecedor ?? Fornecedores, p?.CodigoConta ?? "", p?.Ativo ?? true, p?.ControleConta ?? false);
+        CentroCusto = CentrosOpcoes.FirstOrDefault(c => c.Id == p?.CentroCustoId) ?? CentrosOpcoes.FirstOrDefault();
     }
 
     protected override void PrepararInclusao()
@@ -146,7 +160,7 @@ public abstract partial class ParticipantesViewModel(IContexto contexto, bool fo
             var id = inclusao ? 0 : Selecionado?.P.Id ?? 0;
             if (!inclusao && id == 0) { Erros.Add("Selecione um cadastro."); return; }
             var r = await app.Participantes.GravarAsync(empresa, new Participante(id, Codigo, Nome, NomeFantasia, CpfCnpj, InscricaoEstadual, Uf,
-                MunicipioIbge, Municipio, Email, Telefone, Cliente, Fornecedor, Conta, Ativo, false, Cep, Logradouro, Numero, Complemento, Bairro, ControleConta), usuario);
+                MunicipioIbge, Municipio, Email, Telefone, Cliente, Fornecedor, Conta, Ativo, false, Cep, Logradouro, Numero, Complemento, Bairro, ControleConta, CentroCusto?.Id), usuario);
             if (!r.Sucesso) { MostrarResultado(r, ""); return; }
             ok = true;
             Modo = ModoCadastro.Consulta;

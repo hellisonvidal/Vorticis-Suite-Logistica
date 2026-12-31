@@ -14,13 +14,15 @@
         <DataGridTextColumn Header="Marca / modelo" Binding="{ReflectionBinding MarcaModelo}" Width="*" />
         <DataGridTextColumn Header="Ano" Binding="{ReflectionBinding Ano}" Width="90" />
         <DataGridTextColumn Header="Combustível" Binding="{ReflectionBinding Combustivel}" Width="110" />
+        <DataGridTextColumn Header="Frota" Binding="{ReflectionBinding Frota}" Width="130" />
+        <DataGridTextColumn Header="Centro de custo" Binding="{ReflectionBinding CentroCusto}" Width="160" />
         <DataGridTextColumn Header="Km atual" Binding="{ReflectionBinding Km}" Width="90" />
         <DataGridTextColumn Header="Situação" Binding="{ReflectionBinding Situacao}" Width="75" />
       </DataGrid.Columns>
     </DataGrid>
     <ScrollViewer fp:FormularioPopup.Titulo="Veículo" Grid.Row="1" Grid.Column="2">
     <StackPanel Spacing="6" IsEnabled="{Binding PodeEditar}">
-      <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+      <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
         <TextBlock Classes="rotulo" Text="Código" />
         <TextBox Grid.Column="1" Text="{Binding Codigo}" Width="90" HorizontalAlignment="Left" />
         <TextBlock Grid.Row="1" Classes="rotulo" Text="Placa" />
@@ -51,7 +53,11 @@
         <TextBox Grid.Row="10" Grid.Column="1" Text="{Binding Observacao}" />
         <TextBlock Grid.Row="11" Classes="rotulo" Text="Frota" />
         <ComboBox Grid.Row="11" Grid.Column="1" ItemsSource="{Binding FrotasOpcoes}" SelectedItem="{Binding Frota}" HorizontalAlignment="Stretch" />
-        <CheckBox Grid.Row="12" Grid.Column="1" Content="Veículo ativo" IsChecked="{Binding Ativo}" />
+        <TextBlock Grid.Row="12" Classes="rotulo" Text="Ou nova frota" />
+        <TextBox Grid.Row="12" Grid.Column="1" Text="{Binding NovaFrota}" Watermark="Digite para cadastrar em Frotas automaticamente" />
+        <TextBlock Grid.Row="13" Classes="rotulo" Text="Centro de custo" />
+        <ComboBox Grid.Row="13" Grid.Column="1" ItemsSource="{Binding CentrosOpcoes}" SelectedItem="{Binding CentroCusto}" HorizontalAlignment="Stretch" />
+        <CheckBox Grid.Row="14" Grid.Column="1" Content="Veículo ativo" IsChecked="{Binding Ativo}" />
       </Grid>
       <StackPanel Orientation="Horizontal" Spacing="6">
         <Button Content="Novo veículo" Command="{Binding NovoCommand}" />
@@ -59,7 +65,7 @@
         <Button Content="Excluir" Command="{Binding ExcluirCommand}" />
       </StackPanel>
       <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
-                 Text="O km atual é atualizado sozinho pelos abastecimentos, ordens de serviço e viagens. Reboques e semirreboques não abastecem." />
+                 Text="Ao digitar uma nova frota e gravar, ela é cadastrada automaticamente em Frotas (já vinculada ao centro de custo). Se o centro de custo ficar vazio, o veículo herda o centro de custo da frota." />
       <c:MensagensView />
     </StackPanel>
     </ScrollViewer>

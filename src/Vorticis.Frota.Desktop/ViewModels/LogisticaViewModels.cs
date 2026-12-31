@@ -95,6 +95,17 @@ public partial class FrotasViewModel(IContexto contexto) : FrotaBase(contexto, P
         Nova();
         Mensagem = "Frota excluída.";
     }, Permissao.FrotaCadastros);
+
+    [RelayCommand]
+    private Task CriarCentroCustoAsync() => ExecutarAsync(async (app, empresa, usuario) =>
+    {
+        if (Selecionada?.F is not { } f) { Erros.Add("Selecione (ou grave primeiro) a frota."); return; }
+        var r = await app.Frota().CriarEVincularCentroCustoFrotaAsync(empresa, f.Id, usuario);
+        if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        await CarregarAsync();
+        Selecionada = Lista.FirstOrDefault(l => l.F.Id == f.Id);
+        Mensagem = "Centro de custo criado e vinculado à frota (e propagado aos veículos).";
+    }, Permissao.FrotaCadastros);
 }
 
 // ---------------------------------------------------------------------------------------------- rotas

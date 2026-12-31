@@ -178,6 +178,8 @@ public sealed record VeiculoLinha(Veiculo V)
     public string MarcaModelo => $"{V.Marca} {V.Modelo}".Trim();
     public string Ano => V.AnoFabricacao is { } f ? $"{f}/{V.AnoModelo ?? f}" : "";
     public string Combustivel => RegrasFrota.Rotulo(V.Combustivel);
+    public string Frota => V.FrotaNome ?? "";
+    public string CentroCusto => V.CentroCustoNome ?? "";
     public string Km => Ext.Km(V.KmAtual);
     public string Situacao => V.Ativo ? "Ativo" : "Inativo";
 }
@@ -185,6 +187,7 @@ public sealed record VeiculoLinha(Veiculo V)
 /// <summary>Cadastros › Veículos (cavalos, caminhões, reboques e semirreboques, utilitários...).</summary>
 public partial class VeiculosViewModel(IContexto contexto) : FrotaBase(contexto, Permissao.FrotaCadastros)
 {
+    private Dictionary<long, long?> _centroPorFrota = [];
     public ObservableCollection<VeiculoLinha> Lista { get; } = [];
     public static IReadOnlyList<OpcaoCodigo> Tipos { get; } = OpcaoCodigo.De(RegrasFrota.TiposVeiculo);
     public static IReadOnlyList<OpcaoCodigo> Combustiveis { get; } = OpcaoCodigo.De(RegrasFrota.CombustiveisVeiculo);
@@ -206,11 +209,21 @@ public partial class VeiculosViewModel(IContexto contexto) : FrotaBase(contexto,
     [ObservableProperty] private string _totais = "";
     public ObservableCollection<Opcao> FrotasOpcoes { get; } = [];
     [ObservableProperty] private Opcao? _frota;
+    [ObservableProperty] private string _novaFrota = "";
+    public ObservableCollection<Opcao> CentrosOpcoes { get; } = [];
+    [ObservableProperty] private Opcao? _centroCusto;
 
     /// <summary>Reboque e semirreboque não têm motor: o combustível passa a "Não abastece".</summary>
     partial void OnTipoChanged(OpcaoCodigo? value)
     {
         if (value?.Valor is "REBOQUE" or "SEMIRREBOQUE") Combustivel = Combustiveis.First(c => c.Valor == "NENHUM");
+    }
+
+    /// <summary>Ao escolher uma frota, herda automaticamente o centro de custo vinculado a ela se o veículo ainda estiver sem centro.</summary>
+    partial void OnFrotaChanged(Opcao? value)
+    {
+        if (value?.Id is { } fid && CentroCusto?.Id is null && _centroPorFrota.TryGetValue(fid, out var ccId) && ccId is { } cc)
+            CentroCusto = CentrosOpcoes.FirstOrDefault(c => c.Id == cc) ?? CentroCusto;
     }
 
     partial void OnSelecionadoChanged(VeiculoLinha? value)
@@ -221,7 +234,8 @@ public partial class VeiculosViewModel(IContexto contexto) : FrotaBase(contexto,
         Combustivel = Combustiveis.FirstOrDefault(c => c.Valor == v.Combustivel);
         (AnoFabricacao, AnoModelo, Capacidade, KmAtual, MediaEsperada) = (v.AnoFabricacao?.ToString() ?? "", v.AnoModelo?.ToString() ?? "", Ext.Num(v.CapacidadeKg),
                                                                             Ext.Num(v.KmAtual), Ext.Num(v.MediaEsperada));
-        (Ativo, Observacao) = (v.Ativo, v.Observacao ?? "");
+        (Ativo, Observacao, NovaFrota) = (v.Ativo, v.Observacao ?? "", "");
+        CentroCusto = CentrosOpcoes.FirstOrDefault(c => c.Id == v.CentroCustoId) ?? CentrosOpcoes.FirstOrDefault();
         Frota = FrotasOpcoes.FirstOrDefault(f => f.Id == v.FrotaId) ?? FrotasOpcoes.FirstOrDefault();
     }
 
@@ -231,7 +245,13 @@ public partial class VeiculosViewModel(IContexto contexto) : FrotaBase(contexto,
         var g = NovaGeracao();
         var itens = await app.Frota().VeiculosAsync(empresa, sessao.Id);
         var frotas = await app.Frota().FrotasAsync(empresa, sessao.Id);
+        var centros = await app.Frota().CentrosCustoAsync(empresa, sessao.Id);
         if (!EhAtual(g)) return;
+        _centroPorFrota = frotas.ToDictionary(f => f.Id, f => f.CentroCustoId);
+        CentrosOpcoes.Clear();
+        CentrosOpcoes.Add(new Opcao(null, "(herdar da frota / nenhum)"));
+        foreach (var c in centros) CentrosOpcoes.Add(new Opcao(c.Id, c.Texto));
+        CentroCusto ??= CentrosOpcoes.FirstOrDefault();
         FrotasOpcoes.Clear();
         FrotasOpcoes.Add(new Opcao(null, "(nenhuma)"));
         foreach (var f in frotas.Where(f => f.Ativa)) FrotasOpcoes.Add(new Opcao(f.Id, $"{f.Codigo} – {f.Descricao}"));
@@ -247,21 +267,37 @@ public partial class VeiculosViewModel(IContexto contexto) : FrotaBase(contexto,
     {
         Selecionado = null;
         Codigo = ((Lista.Count == 0 ? 0 : Lista.Max(l => l.V.Codigo)) + 1).ToString();
-        (Placa, Renavam, Marca, Modelo, AnoFabricacao, AnoModelo, Capacidade, KmAtual, MediaEsperada, Ativo, Observacao) = ("", "", "", "", "", "", "", "0", "", true, "");
+        (Placa, Renavam, Marca, Modelo, AnoFabricacao, AnoModelo, Capacidade, KmAtual, MediaEsperada, Ativo, Observacao, NovaFrota) = ("", "", "", "", "", "", "", "0", "", true, "", "");
         (Tipo, Combustivel) = (Tipos[0], Combustiveis[0]);
         Frota = FrotasOpcoes.FirstOrDefault();
+        CentroCusto = CentrosOpcoes.FirstOrDefault();
     }
 
     [RelayCommand]
     private Task GravarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
     {
+        var frotaId = Frota?.Id;
+        var centroId = CentroCusto?.Id;
+        var frotaCriada = false;
+        var nomeNovaFrota = (NovaFrota ?? "").Trim();
+        if (nomeNovaFrota.Length > 0)
+        {
+            var rf = await app.Frota().ObterOuCriarFrotaPorNomeAsync(empresa, nomeNovaFrota, centroId, usuario);
+            if (!rf.Sucesso) { MostrarResultado(rf, ""); return; }
+            frotaId = rf.Valor.FrotaId;
+            centroId ??= rf.Valor.CentroCustoId;
+            frotaCriada = rf.Valor.Criada;
+        }
         var v = new Veiculo(Selecionado?.V.Id ?? 0, Ext.Int(Codigo) ?? 0, Placa, Renavam, Tipo?.Valor ?? "", Marca, Modelo, Ext.Int(AnoFabricacao), Ext.Int(AnoModelo),
-                            Combustivel?.Valor ?? "", Formato.LerValor(Capacidade), Formato.LerValor(KmAtual) ?? 0, Formato.LerValor(MediaEsperada), Ativo, Observacao, Frota?.Id);
+                            Combustivel?.Valor ?? "", Formato.LerValor(Capacidade), Formato.LerValor(KmAtual) ?? 0, Formato.LerValor(MediaEsperada), Ativo, Observacao, frotaId, centroId);
         var r = await app.Frota().GravarVeiculoAsync(empresa, v, usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
+        NovaFrota = "";
         await CarregarAsync();
         Selecionado = Lista.FirstOrDefault(l => l.V.Id == r.Valor);
-        Mensagem = "Veículo gravado.";
+        Mensagem = frotaCriada
+            ? $"Veículo gravado e frota \"{nomeNovaFrota}\" cadastrada automaticamente."
+            : "Veículo gravado.";
     }, Permissao.FrotaCadastros);
 
     [RelayCommand]
@@ -289,6 +325,7 @@ public sealed record MotoristaLinha(Motorista M)
     public string Validade => Ext.Data(M.CnhValidade);
     public string SituacaoCnh => M.CnhValidade is { } d ? RegrasFrota.TextoVencimento(d, Ext.Hoje) : "";
     public string Telefone => M.Telefone ?? "";
+    public string CentroCusto => M.CentroCustoNome ?? "";
     public string Situacao => M.Ativo ? "Ativo" : "Inativo";
 }
 
@@ -296,6 +333,7 @@ public sealed record MotoristaLinha(Motorista M)
 public partial class MotoristasViewModel(IContexto contexto) : FrotaBase(contexto, Permissao.FrotaCadastros)
 {
     public ObservableCollection<MotoristaLinha> Lista { get; } = [];
+    public ObservableCollection<Opcao> CentrosOpcoes { get; } = [];
     public static IReadOnlyList<string> Categorias { get; } = RegrasFrota.CategoriasCnh;
     [ObservableProperty] private MotoristaLinha? _selecionado;
     [ObservableProperty] private string _codigo = "";
@@ -305,6 +343,7 @@ public partial class MotoristasViewModel(IContexto contexto) : FrotaBase(context
     [ObservableProperty] private string? _categoria = "E";
     [ObservableProperty] private DateTime? _validade;
     [ObservableProperty] private string _telefone = "";
+    [ObservableProperty] private Opcao? _centroCusto;
     [ObservableProperty] private bool _ativo = true;
 
     partial void OnSelecionadoChanged(MotoristaLinha? value)
@@ -312,6 +351,7 @@ public partial class MotoristasViewModel(IContexto contexto) : FrotaBase(context
         if (value?.M is not { } m) return;
         (Codigo, Nome, Cpf, Cnh, Categoria, Validade, Telefone, Ativo) = (m.Codigo.ToString(), m.Nome, Vorticis.Domain.Cadastros.Cpf.Formatar(m.Cpf), m.Cnh ?? "",
                                                                           m.CnhCategoria, Ext.DtOpc(m.CnhValidade), m.Telefone ?? "", m.Ativo);
+        CentroCusto = CentrosOpcoes.FirstOrDefault(c => c.Id == m.CentroCustoId) ?? CentrosOpcoes.FirstOrDefault();
     }
 
     public async Task CarregarAsync()
@@ -319,7 +359,12 @@ public partial class MotoristasViewModel(IContexto contexto) : FrotaBase(context
         if (Contexto.App is not { } app || Contexto.Sessao is not { } sessao || Contexto.EmpresaId is not { } empresa) return;
         var g = NovaGeracao();
         var itens = await app.Frota().MotoristasAsync(empresa, sessao.Id);
+        var centros = await app.Frota().CentrosCustoAsync(empresa, sessao.Id);
         if (!EhAtual(g)) return;
+        CentrosOpcoes.Clear();
+        CentrosOpcoes.Add(new Opcao(null, "(nenhum)"));
+        foreach (var c in centros) CentrosOpcoes.Add(new Opcao(c.Id, c.Texto));
+        CentroCusto ??= CentrosOpcoes.FirstOrDefault();
         Lista.Clear();
         foreach (var m in itens) Lista.Add(new MotoristaLinha(m));
         if (Selecionado is null && string.IsNullOrEmpty(Codigo)) Novo();
@@ -331,12 +376,13 @@ public partial class MotoristasViewModel(IContexto contexto) : FrotaBase(context
         Selecionado = null;
         Codigo = ((Lista.Count == 0 ? 0 : Lista.Max(l => l.M.Codigo)) + 1).ToString();
         (Nome, Cpf, Cnh, Categoria, Validade, Telefone, Ativo) = ("", "", "", "E", null, "", true);
+        CentroCusto = CentrosOpcoes.FirstOrDefault();
     }
 
     [RelayCommand]
     private Task GravarAsync() => ExecutarAsync(async (app, empresa, usuario) =>
     {
-        var m = new Motorista(Selecionado?.M.Id ?? 0, Ext.Int(Codigo) ?? 0, Nome, Cpf, Cnh, string.IsNullOrWhiteSpace(Cnh) ? null : Categoria, Ext.DiaOpc(Validade), Telefone, Ativo);
+        var m = new Motorista(Selecionado?.M.Id ?? 0, Ext.Int(Codigo) ?? 0, Nome, Cpf, Cnh, string.IsNullOrWhiteSpace(Cnh) ? null : Categoria, Ext.DiaOpc(Validade), Telefone, Ativo, CentroCusto?.Id);
         var r = await app.Frota().GravarMotoristaAsync(empresa, m, usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         await CarregarAsync();
@@ -867,13 +913,15 @@ public sealed class ParametrosFrotaViewModel(IContexto contexto) : ParametrosVie
         ], [Atalho("Abrir Diárias", FrotaTelas.Diarias)]),
         new("SEFAZ (CT-e e MDF-e)", "Ambiente, RNTRC, contingência SVC-RS/SVC-SP e seguro do MDF-e ficam centralizados no menu Configurações.", [],
             [Atalho("Abrir Parâmetros de emissão", TelasComuns.EmissaoFiscal), Atalho("Abrir Certificados digitais", TelasComuns.Certificados), Atalho("Abrir CT-e", FrotaTelas.Ctes)]),
-        new("Contabilização das diárias", "Contas do lançamento gerado quando a diária é paga (Operação › Diárias › Pagar): débito na despesa, crédito na conta a pagar ou no caixa. Informe as duas ou nenhuma.",
+        new("Contabilização e centro de custos", "Contas do lançamento gerado quando a diária é paga (Operação › Diárias › Pagar) e amarração automática de centro de custos por frota.",
         [
+            new CampoParametro("usar_cc_frota", "Utilizar centro de custos por frota (criar/herdar automaticamente ao cadastrar frota e veículos)", TipoCampoParametro.SimNao,
+                               "Quando marcado, frotas criadas automaticamente pelo cadastro de veículos já recebem um centro de custo vinculado, que é herdado pelos veículos e diárias da frota."),
             new CampoParametro("conta_despesa", "Conta de despesa das diárias (código)", TipoCampoParametro.Texto,
                                "Conta analítica de resultado. O centro de custo da diária (o da frota) vai junto. Ex.: 4.2.01.010."),
             new CampoParametro("conta_credito", "Conta de crédito (contas a pagar ou caixa)", TipoCampoParametro.Texto,
                                "Conta analítica de onde sai o valor pago. Ex.: 2.1.06.003."),
-        ], [Atalho("Abrir Diárias", FrotaTelas.Diarias)]),
+        ], [Atalho("Abrir Frotas", FrotaTelas.Frotas), Atalho("Abrir Diárias", FrotaTelas.Diarias)]),
     ];
 
     protected override async Task CarregarValoresAsync(VorticisApp app, long empresa, long usuario)
@@ -884,6 +932,7 @@ public sealed class ParametrosFrotaViewModel(IContexto contexto) : ParametrosVie
         Campo("limite").Texto = Formato.Num(c.LimiteAutorizacao);
         Campo("fator").Texto = c.FatorRodoviario.ToString("0.00", Formato.PtBr);
         Campo("velocidade").Texto = Formato.Num(c.VelocidadeMedia);
+        Campo("usar_cc_frota").Marcado = c.UsarCentroCustoPorFrota;
         Campo("conta_despesa").Texto = c.ContaDiariaDespesa ?? "";
         Campo("conta_credito").Texto = c.ContaDiariaCredito ?? "";
         foreach (var (tipo, valor) in await app.Frota().ValoresDiariaAsync(empresa)) Campo("diaria_" + tipo).Texto = Formato.Moeda(valor);
@@ -895,7 +944,8 @@ public sealed class ParametrosFrotaViewModel(IContexto contexto) : ParametrosVie
         var r = await app.Frota().GravarConfiguracaoAsync(empresa, new ConfiguracaoFrota(dias, Formato.LerValor(Campo("tolerancia").Texto) ?? 0,
                                                                                                  Formato.LerValor(Campo("limite").Texto) ?? 0,
                                                                                                  Formato.LerValor(Campo("fator").Texto) ?? 0, Formato.LerValor(Campo("velocidade").Texto) ?? 0,
-                                                                                                 Campo("conta_despesa").Texto, Campo("conta_credito").Texto), usuario);
+                                                                                                 Campo("conta_despesa").Texto, Campo("conta_credito").Texto,
+                                                                                                 Campo("usar_cc_frota").Marcado), usuario);
         if (!r.Sucesso) { MostrarResultado(r, ""); return; }
         var valores = RegrasLogistica.TiposDiaria.ToDictionary(t => t, t => Formato.LerValor(Campo("diaria_" + t).Texto) ?? 0);
         var rv = await app.Frota().GravarValoresDiariaAsync(empresa, valores, usuario);

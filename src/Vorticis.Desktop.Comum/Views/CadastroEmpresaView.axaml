@@ -274,11 +274,11 @@
             <TextBlock Classes="secao" Text="Contas do encerramento do exercício" />
             <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" IsEnabled="{Binding EmEdicao}">
               <TextBlock Classes="rotulo" Text="Apuração do resultado" />
-              <TextBox Grid.Column="1" Text="{Binding ContaApuracao}" Width="180" HorizontalAlignment="Left" Watermark="ex.: 5.1.01.001" />
+              <TextBox Grid.Column="1" Text="{Binding ContaApuracao}" Width="180" HorizontalAlignment="Left" Watermark="ex.: 5.1.01.001" v:SeletorContaContabil.PesquisaF5="True" />
               <TextBlock Grid.Row="1" Classes="rotulo" Text="Lucros / superávit acumulados" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaLucros}" Width="180" HorizontalAlignment="Left" Watermark="ex.: 2.3.03.001" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaLucros}" Width="180" HorizontalAlignment="Left" Watermark="ex.: 2.3.03.001" v:SeletorContaContabil.PesquisaF5="True" />
               <TextBlock Grid.Row="2" Classes="rotulo" Text="Prejuízos / déficit acumulados" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ContaPrejuizos}" Width="180" HorizontalAlignment="Left" Watermark="ex.: 2.3.03.002" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ContaPrejuizos}" Width="180" HorizontalAlignment="Left" Watermark="ex.: 2.3.03.002" v:SeletorContaContabil.PesquisaF5="True" />
             </Grid>
             <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
                        Text="Códigos de contas analíticas do plano; são os padrões da tela Lançamentos › Encerramento do exercício. Acompanham o modelo escolhido." />

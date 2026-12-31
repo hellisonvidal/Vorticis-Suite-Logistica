@@ -65,11 +65,11 @@
         <WrapPanel Orientation="Horizontal">
           <StackPanel Margin="0,0,10,4">
             <TextBlock Text="Conta Débito (analítica)" FontSize="11" Foreground="#475569" />
-            <TextBox Text="{Binding ContaDebito}" Width="160" Watermark="ex.: 1.1.04.001" />
+            <TextBox Text="{Binding ContaDebito}" Width="160" Watermark="ex.: 1.1.04.001" c:SeletorContaContabil.PesquisaF5="True" />
           </StackPanel>
           <StackPanel Margin="0,0,10,4">
             <TextBlock Text="Conta Crédito (analítica)" FontSize="11" Foreground="#475569" />
-            <TextBox Text="{Binding ContaCredito}" Width="160" Watermark="ex.: 2.1.01.001" />
+            <TextBox Text="{Binding ContaCredito}" Width="160" Watermark="ex.: 2.1.01.001" c:SeletorContaContabil.PesquisaF5="True" />
           </StackPanel>
           <Button Content="Aplicar conta (individual / lote)" Command="{Binding AplicarContasCommand}"
                   VerticalAlignment="Bottom" Margin="0,0,8,4" />

@@ -42,13 +42,115 @@ public sealed partial class ServicoFrota
         f = f with { Descricao = f.Descricao?.Trim() ?? "", Responsavel = N(f.Responsavel) };
         if (RegrasLogistica.Validar(f) is { Count: > 0 } erros) return Resultado<long>.Falha(erros);
         (string, object?)[] p = [("e", empresa), ("id", f.Id), ("cod", f.Codigo), ("d", f.Descricao), ("t", f.Tipo), ("r", f.Responsavel), ("cc", f.CentroCustoId), ("a", f.Ativa)];
-        return await Tentar(async () => f.Id == 0
-            ? await _db.EscalarAsync<long>("""
-                INSERT INTO frota.frota (empresa_id, codigo, descricao, tipo, responsavel, centro_custo_id, ativa) VALUES (@e, @cod, @d, @t, @r, @cc, @a) RETURNING id
-                """, ct, p)
-            : await _db.EscalarAsync<long?>("""
-                UPDATE frota.frota SET descricao = @d, tipo = @t, responsavel = @r, centro_custo_id = @cc, ativa = @a WHERE id = @id AND empresa_id = @e RETURNING id
-                """, ct, p) ?? throw new ViolacaoRegraException("Frota não encontrada."));
+        return await Tentar(async () =>
+        {
+            var id = f.Id == 0
+                ? await _db.EscalarAsync<long>("""
+                    INSERT INTO frota.frota (empresa_id, codigo, descricao, tipo, responsavel, centro_custo_id, ativa) VALUES (@e, @cod, @d, @t, @r, @cc, @a) RETURNING id
+                    """, ct, p)
+                : await _db.EscalarAsync<long?>("""
+                    UPDATE frota.frota SET descricao = @d, tipo = @t, responsavel = @r, centro_custo_id = @cc, ativa = @a WHERE id = @id AND empresa_id = @e RETURNING id
+                    """, ct, p) ?? throw new ViolacaoRegraException("Frota não encontrada.");
+            if (f.CentroCustoId is { } ccId)
+                await SincronizarCentroCustoFrotaAsync(empresa, id, ccId, ct);
+            return id;
+        });
+    }
+
+    /// <summary>
+    /// Mantém a amarração bidirecional entre a frota e seu centro de custo e propaga o centro de custo
+    /// para os veículos dessa frota que ainda não têm centro definido.
+    /// </summary>
+    private async Task SincronizarCentroCustoFrotaAsync(long empresa, long frotaId, long centroCustoId, CancellationToken ct)
+    {
+        await _db.ExecutarAsync("""
+            UPDATE contabil.centro_custo SET frota_id = @f
+             WHERE id = @cc AND empresa_id = @e AND frota_id IS NULL;
+            UPDATE frota.veiculo SET centro_custo_id = @cc
+             WHERE empresa_id = @e AND frota_id = @f AND centro_custo_id IS NULL;
+            """, ct, ("e", empresa), ("f", frotaId), ("cc", centroCustoId));
+    }
+
+    /// <summary>
+    /// Busca uma frota pela descrição ou a cadastra automaticamente (usado quando o usuário informa uma frota nova
+    /// diretamente no cadastro de veículos). Se a empresa utiliza centro de custos por frota e nenhum centro foi
+    /// informado, cria e vincula automaticamente um centro de custo para a nova frota.
+    /// </summary>
+    public async Task<Resultado<(long FrotaId, bool Criada, long? CentroCustoId)>> ObterOuCriarFrotaPorNomeAsync(
+        long empresa, string descricao, long? centroCustoId, long usuario, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaCadastros, ct) is { } n) return Resultado<(long, bool, long?)>.Falha(n);
+        var desc = (descricao ?? "").Trim();
+        if (desc.Length == 0) return Resultado<(long, bool, long?)>.Falha("Informe a descrição da frota.");
+
+        var existente = (await _db.ListarAsync(
+            "SELECT id, centro_custo_id FROM frota.frota WHERE empresa_id = @e AND LOWER(TRIM(descricao)) = LOWER(@d) LIMIT 1",
+            r => (r.GetInt64(0), r.Id(1)), ct, ("e", empresa), ("d", desc))).FirstOrDefault();
+        if (existente.Item1 != 0)
+        {
+            var cc = centroCustoId ?? existente.Item2;
+            if (existente.Item2 is null && cc is { } ccNovo)
+            {
+                await _db.ExecutarAsync("UPDATE frota.frota SET centro_custo_id = @cc WHERE id = @id AND empresa_id = @e",
+                    ct, ("cc", ccNovo), ("id", existente.Item1), ("e", empresa));
+                await SincronizarCentroCustoFrotaAsync(empresa, existente.Item1, ccNovo, ct);
+            }
+            return Resultado<(long, bool, long?)>.Ok((existente.Item1, false, cc));
+        }
+
+        return await Tentar(async () =>
+        {
+            var proxCodigo = await _db.EscalarAsync<int>("SELECT COALESCE(max(codigo), 0) + 1 FROM frota.frota WHERE empresa_id = @e", ct, ("e", empresa));
+            var frotaId = await _db.EscalarAsync<long>("""
+                INSERT INTO frota.frota (empresa_id, codigo, descricao, tipo, centro_custo_id, ativa)
+                VALUES (@e, @cod, @d, 'PROPRIA', @cc, TRUE) RETURNING id
+                """, ct, ("e", empresa), ("cod", proxCodigo), ("d", desc), ("cc", centroCustoId));
+
+            var ccUsado = centroCustoId;
+            if (ccUsado is { } cc)
+            {
+                await SincronizarCentroCustoFrotaAsync(empresa, frotaId, cc, ct);
+            }
+            else
+            {
+                var cfg = await ConfiguracaoAsync(empresa, ct);
+                if (cfg.UsarCentroCustoPorFrota)
+                    ccUsado = await CriarCentroCustoParaFrotaInternoAsync(empresa, frotaId, proxCodigo, desc, ct);
+            }
+            return (frotaId, true, ccUsado);
+        });
+    }
+
+    /// <summary>Cria um centro de custo analítico para a frota e o vincula à frota e aos seus veículos sem centro.</summary>
+    public async Task<Resultado<long>> CriarEVincularCentroCustoFrotaAsync(long empresa, long frotaId, long usuario, CancellationToken ct = default)
+    {
+        if (await Negar(usuario, empresa, P.FrotaCadastros, ct) is { } n) return Resultado<long>.Falha(n);
+        var frota = (await _db.ListarAsync("SELECT codigo, descricao, centro_custo_id FROM frota.frota WHERE id = @id AND empresa_id = @e",
+            r => (r.GetInt32(0), r.GetString(1), r.Id(2)), ct, ("id", frotaId), ("e", empresa))).FirstOrDefault();
+        if (frota.Item2 is null) return Resultado<long>.Falha("Frota não encontrada.");
+        if (frota.Item3 is { } jaExiste)
+        {
+            await SincronizarCentroCustoFrotaAsync(empresa, frotaId, jaExiste, ct);
+            return Resultado<long>.Ok(jaExiste);
+        }
+        return await Tentar(async () => await CriarCentroCustoParaFrotaInternoAsync(empresa, frotaId, frota.Item1, frota.Item2, ct));
+    }
+
+    private async Task<long> CriarCentroCustoParaFrotaInternoAsync(long empresa, long frotaId, int codigoFrota, string descricaoFrota, CancellationToken ct)
+    {
+        var baseCod = $"FRO-{codigoFrota:D3}";
+        var cod = baseCod;
+        var suf = 1;
+        while (await _db.EscalarAsync<int>("SELECT count(*)::int FROM contabil.centro_custo WHERE empresa_id = @e AND codigo = @c", ct, ("e", empresa), ("c", cod)) > 0)
+            cod = $"{baseCod}-{++suf}";
+        var desc = $"Frota {descricaoFrota}";
+        var ccId = await _db.EscalarAsync<long>("""
+            INSERT INTO contabil.centro_custo (empresa_id, codigo, descricao, data_inclusao, nivel, tipo, ativo, frota_id)
+            VALUES (@e, @c, @d, CURRENT_DATE, 1, 'A', TRUE, @f) RETURNING id
+            """, ct, ("e", empresa), ("c", cod), ("d", desc), ("f", frotaId));
+        await _db.ExecutarAsync("UPDATE frota.frota SET centro_custo_id = @cc WHERE id = @f AND empresa_id = @e", ct, ("cc", ccId), ("f", frotaId), ("e", empresa));
+        await SincronizarCentroCustoFrotaAsync(empresa, frotaId, ccId, ct);
+        return ccId;
     }
 
     public async Task<Resultado> ExcluirFrotaAsync(long empresa, long id, long usuario, CancellationToken ct = default)
@@ -57,7 +159,7 @@ public sealed partial class ServicoFrota
         return await Tentar(() => _db.ExecutarAsync("DELETE FROM frota.frota WHERE id = @id AND empresa_id = @e", ct, ("id", id), ("e", empresa)));
     }
 
-    /// <summary>Centros de custo analíticos ativos da empresa (para escolher o padrão da frota e o da diária).</summary>
+    /// <summary>Centros de custo analíticos ativos da empresa (para escolher o padrão da frota, veículos, motoristas e diárias).</summary>
     public async Task<List<(long Id, string Texto, long? FrotaId)>> CentrosCustoAsync(long empresa, long usuario, CancellationToken ct = default)
         => !await PodeVerAsync(usuario, empresa, ct) ? [] : await _db.ListarAsync("""
             SELECT id, codigo || ' – ' || descricao, frota_id FROM contabil.centro_custo WHERE empresa_id = @e AND ativo AND tipo = 'A' ORDER BY codigo

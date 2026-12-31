@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Vorticis.Application.Contabil;
 using Vorticis.Desktop.Comum.ViewModels;
 using Vorticis.Domain.Contabil;
@@ -12,9 +13,66 @@ namespace Vorticis.Desktop.Comum.Views;
 /// <summary>
 /// Janela de consulta do plano de contas para escolher uma conta analítica (campos de conta contábil dos cadastros, como as regras fiscais).
 /// Busca por código, reduzido ou nome; <b>Incluir conta</b> cadastra uma conta nova no plano (com a permissão de manter o plano) e já a escolhe.
+/// Também fornece a propriedade anexada <see cref="PesquisaF5Property"/> para abrir esta consulta ao pressionar <b>F5</b> em qualquer <see cref="TextBox"/>.
 /// </summary>
 public static class SeletorContaContabil
 {
+    /// <summary>Quando verdadeiro em um <see cref="TextBox"/>, pressionar <b>F5</b> abre a janela de pesquisa do plano de contas e preenche o código escolhido.</summary>
+    public static readonly AttachedProperty<bool> PesquisaF5Property =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("PesquisaF5", typeof(SeletorContaContabil));
+
+    public static bool GetPesquisaF5(TextBox tb) => tb.GetValue(PesquisaF5Property);
+    public static void SetPesquisaF5(TextBox tb, bool value) => tb.SetValue(PesquisaF5Property, value);
+
+    static SeletorContaContabil()
+    {
+        PesquisaF5Property.Changed.AddClassHandler<TextBox>(AoAlterarPesquisaF5);
+    }
+
+    private static void AoAlterarPesquisaF5(TextBox tb, AvaloniaPropertyChangedEventArgs e)
+    {
+        tb.KeyDown -= AoPressionarTecla;
+        if (e.NewValue is true)
+        {
+            tb.KeyDown += AoPressionarTecla;
+            var tip = ToolTip.GetTip(tb) as string;
+            if (string.IsNullOrWhiteSpace(tip))
+                ToolTip.SetTip(tb, "Pressione F5 para pesquisar no plano de contas");
+            else if (!tip.Contains("F5", StringComparison.OrdinalIgnoreCase))
+                ToolTip.SetTip(tb, tip + " (F5: pesquisar conta)");
+        }
+    }
+
+    private static async void AoPressionarTecla(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F5 || sender is not TextBox tb || tb.IsReadOnly || !tb.IsEnabled) return;
+        var dono = TopLevel.GetTopLevel(tb) as Window;
+        var contexto = ObterContexto(tb, dono);
+        if (dono is null || contexto is null) return;
+        e.Handled = true;
+        var escolhida = await EscolherAsync(dono, contexto, tb.Text);
+        if (escolhida is { } c)
+        {
+            tb.Text = c.Codigo;
+            tb.CaretIndex = c.Codigo.Length;
+        }
+    }
+
+    private static IContexto? ObterContexto(Control origem, Window? dono)
+    {
+        for (Visual? v = origem; v is not null; v = v.GetVisualParent())
+        {
+            if (v is StyledElement se)
+            {
+                if (se.DataContext is IContexto ctx) return ctx;
+                if (se.DataContext is ModuloViewModel mvm) return mvm.ContextoInterno;
+            }
+        }
+        if (dono?.DataContext is IContexto dctx) return dctx;
+        if (dono?.Owner is Window pai && pai.DataContext is IContexto pctx) return pctx;
+        return null;
+    }
+
     /// <summary>Linha da lista: a conta e o texto mostrado.</summary>
     public sealed record ContaLista(ContaDetalhe Conta)
     {
@@ -109,6 +167,7 @@ public static class SeletorContaContabil
             escolha = (codigo, (novaDescricao.Text ?? "").Trim().ToUpperInvariant());
             janela.Close();
         };
+        janela.Opened += (_, _) => filtro.Focus();
         await janela.ShowDialog(dono);
         return escolha;
     }

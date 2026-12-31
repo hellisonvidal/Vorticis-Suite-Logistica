@@ -5,7 +5,8 @@ namespace Vorticis.Frota;
 /// <summary>Configuração da frota; LimiteAutorizacao: ordens de serviço até este total são autorizadas automaticamente (0 = todas passam por autorização).</summary>
 public sealed record ConfiguracaoFrota(int DiasAviso = 30, decimal ToleranciaConsumo = 15m, decimal LimiteAutorizacao = 0m,
                                        decimal FatorRodoviario = 1.25m, decimal VelocidadeMedia = 60m,
-                                       string? ContaDiariaDespesa = null, string? ContaDiariaCredito = null)
+                                       string? ContaDiariaDespesa = null, string? ContaDiariaCredito = null,
+                                       bool UsarCentroCustoPorFrota = true)
 {
     /// <summary>As duas contas da contabilização das diárias estão informadas.</summary>
     public bool ContabilizaDiarias => !string.IsNullOrWhiteSpace(ContaDiariaDespesa) && !string.IsNullOrWhiteSpace(ContaDiariaCredito);
@@ -13,13 +14,15 @@ public sealed record ConfiguracaoFrota(int DiasAviso = 30, decimal ToleranciaCon
 
 /// <summary>Veículo da frota (inclusive reboques e semirreboques, que não abastecem).</summary>
 public sealed record Veiculo(long Id, int Codigo, string Placa, string? Renavam, string Tipo, string? Marca, string? Modelo, int? AnoFabricacao, int? AnoModelo,
-                             string Combustivel, decimal? CapacidadeKg, decimal KmAtual, decimal? MediaEsperada, bool Ativo = true, string? Observacao = null, long? FrotaId = null)
+                             string Combustivel, decimal? CapacidadeKg, decimal KmAtual, decimal? MediaEsperada, bool Ativo = true, string? Observacao = null, long? FrotaId = null,
+                             long? CentroCustoId = null, string? FrotaNome = null, string? CentroCustoNome = null)
 {
     public string Descricao => $"{RegrasFrota.FormatarPlaca(Placa)} – {string.Join(" ", new[] { Marca, Modelo }.Where(x => !string.IsNullOrWhiteSpace(x)))}".TrimEnd(' ', '–');
     public bool Abastece => Combustivel != "NENHUM";
 }
 
-public sealed record Motorista(long Id, int Codigo, string Nome, string Cpf, string? Cnh, string? CnhCategoria, DateOnly? CnhValidade, string? Telefone, bool Ativo = true);
+public sealed record Motorista(long Id, int Codigo, string Nome, string Cpf, string? Cnh, string? CnhCategoria, DateOnly? CnhValidade, string? Telefone, bool Ativo = true,
+                               long? CentroCustoId = null, string? CentroCustoNome = null);
 
 public sealed record Abastecimento(long Id, long VeiculoId, long? MotoristaId, DateOnly Data, decimal Km, decimal Litros, decimal ValorTotal, string Combustivel,
                                    string? Posto, bool TanqueCheio = true, string? Observacao = null, string? Placa = null, string? MotoristaNome = null)

@@ -129,17 +129,17 @@
               <CheckBox Content="Contabilizar no Contábil" IsChecked="{Binding Contabiliza}" IsEnabled="{Binding PodeEditar}" />
               <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6" IsEnabled="{Binding PodeEditar}">
                 <TextBlock Classes="rotulo" Text="Conta do bem" />
-                <TextBox Grid.Column="1" Text="{Binding ContaBem}" Watermark="Imobilizado, ex.: 1.2.03.003 (ou a do bem ligado)" />
+                <TextBox Grid.Column="1" Text="{Binding ContaBem}" Watermark="Imobilizado, ex.: 1.2.03.003 (ou a do bem ligado)" c:SeletorContaContabil.PesquisaF5="True" />
                 <TextBlock Grid.Row="1" Classes="rotulo" Text="Pagamento (banco/caixa)" />
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaPagamento}" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaPagamento}" c:SeletorContaContabil.PesquisaF5="True" />
                 <TextBlock Grid.Row="2" Classes="rotulo" Text="Curto prazo (circulante)" />
-                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ContaCurtoPrazo}" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ContaCurtoPrazo}" c:SeletorContaContabil.PesquisaF5="True" />
                 <TextBlock Grid.Row="3" Classes="rotulo" Text="Longo prazo (não circulante)" TextWrapping="Wrap" />
-                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ContaLongoPrazo}" />
+                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ContaLongoPrazo}" c:SeletorContaContabil.PesquisaF5="True" />
                 <TextBlock Grid.Row="4" Classes="rotulo" Text="Despesa (juros/taxas)" />
-                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ContaDespesa}" />
+                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding ContaDespesa}" c:SeletorContaContabil.PesquisaF5="True" />
                 <TextBlock Grid.Row="5" Classes="rotulo" Text="Consórcio (ativo)" IsVisible="{Binding Consorcio}" />
-                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ContaConsorcio}" IsVisible="{Binding Consorcio}" />
+                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ContaConsorcio}" IsVisible="{Binding Consorcio}" c:SeletorContaContabil.PesquisaF5="True" />
               </Grid>
               <TextBlock Text="{Binding SaldosContabeis}" FontWeight="SemiBold" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Financiamento}">

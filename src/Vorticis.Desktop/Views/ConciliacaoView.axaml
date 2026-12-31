@@ -20,7 +20,7 @@
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" Spacing="10">
         <TextBlock Classes="titulo" Text="Conciliação automática" VerticalAlignment="Center" />
-        <TextBox Text="{Binding Conta}" Watermark="Conta ou reduzido (vazio = todas)" Width="220" />
+        <TextBox Text="{Binding Conta}" Watermark="Conta ou reduzido (vazio = todas)" Width="220" c:SeletorContaContabil.PesquisaF5="True" />
         <TextBlock Text="até" VerticalAlignment="Center" />
         <CalendarDatePicker SelectedDate="{Binding Ate}" Width="130" />
         <Button Content="Consultar" Command="{Binding ConsultarCommand}" />

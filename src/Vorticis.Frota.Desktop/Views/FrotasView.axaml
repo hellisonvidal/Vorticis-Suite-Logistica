@@ -33,8 +33,9 @@
         <Button Content="Gravar" Classes="accent" Command="{Binding GravarCommand}" />
         <Button Content="Excluir" Command="{Binding ExcluirCommand}" />
       </StackPanel>
+      <Button Content="Criar e vincular centro de custo para esta frota" Command="{Binding CriarCentroCustoCommand}" HorizontalAlignment="Left" />
       <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"
-                 Text="Para colocar um veículo na frota, abra Cadastros › Veículos e escolha a frota. Para um centro de custo representar a frota, use o campo Frota em Cadastros › Centros de custo." />
+                 Text="Ao vincular um centro de custo à frota, ele é propagado automaticamente para os veículos sem centro definido e mantido em sincronia com Cadastros › Centros de custo." />
       <c:MensagensView />
     </StackPanel>
   </Grid>

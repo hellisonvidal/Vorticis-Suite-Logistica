@@ -70,11 +70,11 @@
           <TextBlock Classes="rotulo" Text="Conta débito" />
           <ComboBox Grid.Column="1" ItemsSource="{Binding OpcoesColunas}" SelectedItem="{Binding ColunaContaDebito}" HorizontalAlignment="Stretch" />
           <TextBlock Grid.Row="1" Classes="rotulo" Text="ou débito fixo" />
-          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaDebitoPadrao}" Watermark="conta usada quando a coluna está vazia" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ContaDebitoPadrao}" Watermark="conta usada quando a coluna está vazia" c:SeletorContaContabil.PesquisaF5="True" />
           <TextBlock Grid.Row="2" Classes="rotulo" Text="Conta crédito" />
           <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding OpcoesColunas}" SelectedItem="{Binding ColunaContaCredito}" HorizontalAlignment="Stretch" />
           <TextBlock Grid.Row="3" Classes="rotulo" Text="ou crédito fixo" />
-          <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ContaCreditoPadrao}" Watermark="conta usada quando a coluna está vazia" />
+          <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding ContaCreditoPadrao}" Watermark="conta usada quando a coluna está vazia" c:SeletorContaContabil.PesquisaF5="True" />
         </Grid>
         <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6" IsVisible="{Binding PorPartida}">
           <TextBlock Classes="rotulo" Text="Nº do lançamento" />

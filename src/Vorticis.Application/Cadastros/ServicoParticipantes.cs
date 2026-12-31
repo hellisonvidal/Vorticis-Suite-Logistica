@@ -10,7 +10,7 @@ public sealed record Participante(
     long Id, string Codigo, string Nome, string? NomeFantasia, string? CpfCnpj, string? InscricaoEstadual, string? Uf,
     string? CodMunicipioIbge, string? Municipio, string? Email, string? Telefone, bool Cliente, bool Fornecedor,
     string? CodigoConta, bool Ativo, bool TemMovimento = false, string? Cep = null, string? Logradouro = null, string? Numero = null,
-    string? Complemento = null, string? Bairro = null, bool ControleConta = false);
+    string? Complemento = null, string? Bairro = null, bool ControleConta = false, long? CentroCustoId = null);
 
 public interface IRepositorioParticipantes
 {

@@ -43,7 +43,7 @@
           <TextBlock Grid.Row="8" Classes="rotulo" Text="{Binding RotuloConta}" TextWrapping="Wrap" />
           <StackPanel Grid.Row="8" Grid.Column="1" Spacing="2">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBox Text="{Binding ContaContabil}" Width="150" Watermark="ex.: 1.1.04.001" ToolTip.Tip="Conta analítica do plano de contas (opcional)" />
+              <TextBox Text="{Binding ContaContabil}" Width="150" Watermark="ex.: 1.1.04.001" ToolTip.Tip="Conta analítica do plano de contas (opcional)" c:SeletorContaContabil.PesquisaF5="True" />
               <Button Content="Plano de contas…" Click="EscolherConta" ToolTip.Tip="Consulta o plano de contas e permite incluir uma conta nova" />
             </StackPanel>
             <TextBlock Text="{Binding NomeContaContabil}" FontSize="11" Foreground="#44506A" />

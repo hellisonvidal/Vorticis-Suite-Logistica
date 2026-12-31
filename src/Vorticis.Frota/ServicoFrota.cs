@@ -44,8 +44,8 @@ public sealed partial class ServicoFrota(VorticisApp app)
     // ------------------------------------------------------------------ configuração
 
     public async Task<ConfiguracaoFrota> ConfiguracaoAsync(long empresa, CancellationToken ct = default)
-        => (await _db.ListarAsync("SELECT dias_aviso, tolerancia_consumo, limite_autorizacao, fator_rodoviario, velocidade_media, conta_diaria_despesa, conta_diaria_credito FROM frota.configuracao WHERE empresa_id = @e",
-                                  r => new ConfiguracaoFrota(r.GetInt16(0), r.GetDecimal(1), r.GetDecimal(2), r.GetDecimal(3), r.GetDecimal(4), r.Texto(5), r.Texto(6)), ct, ("e", empresa))).FirstOrDefault() ?? new ConfiguracaoFrota();
+        => (await _db.ListarAsync("SELECT dias_aviso, tolerancia_consumo, limite_autorizacao, fator_rodoviario, velocidade_media, conta_diaria_despesa, conta_diaria_credito, usar_centro_custo_por_frota FROM frota.configuracao WHERE empresa_id = @e",
+                                  r => new ConfiguracaoFrota(r.GetInt16(0), r.GetDecimal(1), r.GetDecimal(2), r.GetDecimal(3), r.GetDecimal(4), r.Texto(5), r.Texto(6), r.GetBoolean(7)), ct, ("e", empresa))).FirstOrDefault() ?? new ConfiguracaoFrota();
 
     public async Task<Resultado> GravarConfiguracaoAsync(long empresa, ConfiguracaoFrota c, long usuario, CancellationToken ct = default)
     {
@@ -65,14 +65,14 @@ public sealed partial class ServicoFrota(VorticisApp app)
                     return Resultado.Falha($"A conta {conta} não existe no plano de contas, não é analítica ou está inativa.");
         }
         return await Tentar(() => _db.ExecutarAsync("""
-            INSERT INTO frota.configuracao (empresa_id, dias_aviso, tolerancia_consumo, limite_autorizacao, fator_rodoviario, velocidade_media, conta_diaria_despesa, conta_diaria_credito)
-            VALUES (@e, @d, @t, @l, @f, @vm, @cd, @cc)
+            INSERT INTO frota.configuracao (empresa_id, dias_aviso, tolerancia_consumo, limite_autorizacao, fator_rodoviario, velocidade_media, conta_diaria_despesa, conta_diaria_credito, usar_centro_custo_por_frota)
+            VALUES (@e, @d, @t, @l, @f, @vm, @cd, @cc, @ccf)
             ON CONFLICT (empresa_id) DO UPDATE SET dias_aviso = EXCLUDED.dias_aviso, tolerancia_consumo = EXCLUDED.tolerancia_consumo,
                                                    limite_autorizacao = EXCLUDED.limite_autorizacao, fator_rodoviario = EXCLUDED.fator_rodoviario,
                                                    velocidade_media = EXCLUDED.velocidade_media, conta_diaria_despesa = EXCLUDED.conta_diaria_despesa,
-                                                   conta_diaria_credito = EXCLUDED.conta_diaria_credito
+                                                   conta_diaria_credito = EXCLUDED.conta_diaria_credito, usar_centro_custo_por_frota = EXCLUDED.usar_centro_custo_por_frota
             """, ct, ("e", empresa), ("d", (short)c.DiasAviso), ("t", c.ToleranciaConsumo), ("l", c.LimiteAutorizacao), ("f", c.FatorRodoviario), ("vm", c.VelocidadeMedia),
-            ("cd", c.ContaDiariaDespesa), ("cc", c.ContaDiariaCredito)));
+            ("cd", c.ContaDiariaDespesa), ("cc", c.ContaDiariaCredito), ("ccf", c.UsarCentroCustoPorFrota)));
     }
 
     // ------------------------------------------------------------------ veículos
@@ -81,11 +81,18 @@ public sealed partial class ServicoFrota(VorticisApp app)
         => await PodeVerAsync(usuario, empresa, ct) ? await ListarVeiculosAsync(empresa, ct) : [];
 
     private Task<List<Veiculo>> ListarVeiculosAsync(long empresa, CancellationToken ct) => _db.ListarAsync("""
-        SELECT id, codigo, placa, renavam, tipo, marca, modelo, ano_fabricacao, ano_modelo, combustivel, capacidade_kg, km_atual, media_esperada, ativo, observacao, frota_id
-          FROM frota.veiculo WHERE empresa_id = @e ORDER BY codigo
+        SELECT v.id, v.codigo, v.placa, v.renavam, v.tipo, v.marca, v.modelo, v.ano_fabricacao, v.ano_modelo, v.combustivel,
+               v.capacidade_kg, v.km_atual, v.media_esperada, v.ativo, v.observacao, v.frota_id,
+               COALESCE(v.centro_custo_id, f.centro_custo_id),
+               f.descricao,
+               cc.codigo || ' – ' || cc.descricao
+          FROM frota.veiculo v
+          LEFT JOIN frota.frota f ON f.id = v.frota_id
+          LEFT JOIN contabil.centro_custo cc ON cc.id = COALESCE(v.centro_custo_id, f.centro_custo_id)
+         WHERE v.empresa_id = @e ORDER BY v.codigo
         """, r => new Veiculo(r.GetInt64(0), r.GetInt32(1), r.GetString(2), r.Texto(3), r.GetString(4), r.Texto(5), r.Texto(6),
                               r.IsDBNull(7) ? null : r.GetInt16(7), r.IsDBNull(8) ? null : r.GetInt16(8), r.GetString(9), r.Valor(10), r.GetDecimal(11), r.Valor(12),
-                              r.GetBoolean(13), r.Texto(14), r.Id(15)), ct, ("e", empresa));
+                              r.GetBoolean(13), r.Texto(14), r.Id(15), r.Id(16), r.Texto(17), r.Texto(18)), ct, ("e", empresa));
 
     public async Task<Resultado<long>> GravarVeiculoAsync(long empresa, Veiculo v, long usuario, CancellationToken ct = default)
     {
@@ -94,21 +101,28 @@ public sealed partial class ServicoFrota(VorticisApp app)
         v = v with { Placa = RegrasFrota.NormalizarPlaca(v.Placa), Renavam = N(new string([.. (v.Renavam ?? "").Where(char.IsAsciiDigit)])), Marca = N(v.Marca),
                      Modelo = N(v.Modelo), Observacao = N(v.Observacao) };
         if (RegrasFrota.Validar(v) is { Count: > 0 } erros) return Resultado<long>.Falha(erros);
+
+        // Amarração automática: se o veículo tem frota e não teve centro de custo informado, herda o centro de custo padrão da frota.
+        var centroCustoId = v.CentroCustoId;
+        if (centroCustoId is null && v.FrotaId is { } frotaId)
+            centroCustoId = await _db.EscalarAsync<long?>("SELECT centro_custo_id FROM frota.frota WHERE id = @f AND empresa_id = @e", ct, ("f", frotaId), ("e", empresa));
+
         (string, object?)[] p =
         [
             ("e", empresa), ("id", v.Id), ("cod", v.Codigo), ("placa", v.Placa), ("ren", v.Renavam), ("tipo", v.Tipo), ("marca", v.Marca), ("modelo", v.Modelo),
             ("af", (short?)v.AnoFabricacao), ("am", (short?)v.AnoModelo), ("comb", v.Combustivel), ("cap", v.CapacidadeKg), ("km", v.KmAtual),
-            ("media", v.MediaEsperada), ("ativo", v.Ativo), ("obs", v.Observacao), ("fro", v.FrotaId),
+            ("media", v.MediaEsperada), ("ativo", v.Ativo), ("obs", v.Observacao), ("fro", v.FrotaId), ("cc", centroCustoId),
         ];
         return await Tentar(async () => v.Id == 0
             ? await _db.EscalarAsync<long>("""
                 INSERT INTO frota.veiculo (empresa_id, codigo, placa, renavam, tipo, marca, modelo, ano_fabricacao, ano_modelo, combustivel, capacidade_kg, km_atual,
-                                           media_esperada, ativo, observacao, frota_id)
-                VALUES (@e, @cod, @placa, @ren, @tipo, @marca, @modelo, @af, @am, @comb, @cap, @km, @media, @ativo, @obs, @fro) RETURNING id
+                                           media_esperada, ativo, observacao, frota_id, centro_custo_id)
+                VALUES (@e, @cod, @placa, @ren, @tipo, @marca, @modelo, @af, @am, @comb, @cap, @km, @media, @ativo, @obs, @fro, @cc) RETURNING id
                 """, ct, p)
             : await _db.EscalarAsync<long?>("""
                 UPDATE frota.veiculo SET placa = @placa, renavam = @ren, tipo = @tipo, marca = @marca, modelo = @modelo, ano_fabricacao = @af, ano_modelo = @am,
-                       combustivel = @comb, capacidade_kg = @cap, km_atual = @km, media_esperada = @media, ativo = @ativo, observacao = @obs, frota_id = @fro
+                       combustivel = @comb, capacidade_kg = @cap, km_atual = @km, media_esperada = @media, ativo = @ativo, observacao = @obs, frota_id = @fro,
+                       centro_custo_id = @cc
                  WHERE id = @id AND empresa_id = @e RETURNING id
                 """, ct, p) ?? throw new ViolacaoRegraException("Veículo não encontrado."));
     }
@@ -129,8 +143,13 @@ public sealed partial class ServicoFrota(VorticisApp app)
         => await PodeVerAsync(usuario, empresa, ct) ? await ListarMotoristasAsync(empresa, ct) : [];
 
     private Task<List<Motorista>> ListarMotoristasAsync(long empresa, CancellationToken ct) => _db.ListarAsync("""
-        SELECT id, codigo, nome, cpf, cnh, cnh_categoria, cnh_validade, telefone, ativo FROM frota.motorista WHERE empresa_id = @e ORDER BY nome
-        """, r => new Motorista(r.GetInt64(0), r.GetInt32(1), r.GetString(2), r.GetString(3), r.Texto(4), r.Texto(5), r.Data(6), r.Texto(7), r.GetBoolean(8)),
+        SELECT m.id, m.codigo, m.nome, m.cpf, m.cnh, m.cnh_categoria, m.cnh_validade, m.telefone, m.ativo,
+               m.centro_custo_id, cc.codigo || ' – ' || cc.descricao
+          FROM frota.motorista m
+          LEFT JOIN contabil.centro_custo cc ON cc.id = m.centro_custo_id
+         WHERE m.empresa_id = @e ORDER BY m.nome
+        """, r => new Motorista(r.GetInt64(0), r.GetInt32(1), r.GetString(2), r.GetString(3), r.Texto(4), r.Texto(5), r.Data(6), r.Texto(7), r.GetBoolean(8),
+                                r.Id(9), r.Texto(10)),
         ct, ("e", empresa));
 
     public async Task<Resultado<long>> GravarMotoristaAsync(long empresa, Motorista m, long usuario, CancellationToken ct = default)
@@ -143,15 +162,16 @@ public sealed partial class ServicoFrota(VorticisApp app)
         (string, object?)[] p =
         [
             ("e", empresa), ("id", m.Id), ("cod", m.Codigo), ("nome", m.Nome), ("cpf", m.Cpf), ("cnh", m.Cnh), ("cat", m.CnhCategoria), ("val", m.CnhValidade),
-            ("tel", m.Telefone), ("ativo", m.Ativo),
+            ("tel", m.Telefone), ("ativo", m.Ativo), ("cc", m.CentroCustoId),
         ];
         return await Tentar(async () => m.Id == 0
             ? await _db.EscalarAsync<long>("""
-                INSERT INTO frota.motorista (empresa_id, codigo, nome, cpf, cnh, cnh_categoria, cnh_validade, telefone, ativo)
-                VALUES (@e, @cod, @nome, @cpf, @cnh, @cat, @val, @tel, @ativo) RETURNING id
+                INSERT INTO frota.motorista (empresa_id, codigo, nome, cpf, cnh, cnh_categoria, cnh_validade, telefone, ativo, centro_custo_id)
+                VALUES (@e, @cod, @nome, @cpf, @cnh, @cat, @val, @tel, @ativo, @cc) RETURNING id
                 """, ct, p)
             : await _db.EscalarAsync<long?>("""
-                UPDATE frota.motorista SET nome = @nome, cpf = @cpf, cnh = @cnh, cnh_categoria = @cat, cnh_validade = @val, telefone = @tel, ativo = @ativo
+                UPDATE frota.motorista SET nome = @nome, cpf = @cpf, cnh = @cnh, cnh_categoria = @cat, cnh_validade = @val, telefone = @tel, ativo = @ativo,
+                       centro_custo_id = @cc
                  WHERE id = @id AND empresa_id = @e RETURNING id
                 """, ct, p) ?? throw new ViolacaoRegraException("Motorista não encontrado."));
     }

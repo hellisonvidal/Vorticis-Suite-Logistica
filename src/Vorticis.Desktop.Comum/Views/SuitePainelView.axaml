@@ -53,9 +53,9 @@
               <DockPanel>
                 <Border DockPanel.Dock="Top" Background="{Binding Gradiente}" Padding="18,18" ClipToBounds="True">
                   <Panel>
-                    <!-- ícone grande e translúcido ao fundo, como marca d'água -->
-                    <v:IconeVetorial Width="96" Height="96" Margin="0,-26,-22,-30" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     Geometria="{Binding Icone}" Preenchimento="#26FFFFFF" />
+                    <!-- ícone discreto e translúcido ao fundo, como marca d'água -->
+                    <v:IconeVetorial Width="56" Height="56" Margin="0,-10,-8,-12" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     Geometria="{Binding Icone}" Preenchimento="#22FFFFFF" />
                     <StackPanel Orientation="Horizontal" Spacing="14">
                       <Border Width="50" Height="50" CornerRadius="14" Background="#33FFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1">
                         <v:IconeVetorial Width="28" Height="28" Geometria="{Binding Icone}" Preenchimento="White" />

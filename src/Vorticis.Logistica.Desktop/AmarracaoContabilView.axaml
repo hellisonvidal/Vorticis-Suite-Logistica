@@ -70,11 +70,11 @@
           <WrapPanel Orientation="Horizontal">
             <StackPanel Margin="0,0,8,4">
               <TextBlock Text="Conta Débito (analítica)" FontSize="11" Foreground="#475569" />
-              <TextBox Text="{Binding ContaDebito}" Width="140" Watermark="ex.: 1.1.04.001" />
+              <TextBox Text="{Binding ContaDebito}" Width="140" Watermark="ex.: 1.1.04.001" c:SeletorContaContabil.PesquisaF5="True" />
             </StackPanel>
             <StackPanel Margin="0,0,8,4">
               <TextBlock Text="Conta Crédito (analítica)" FontSize="11" Foreground="#475569" />
-              <TextBox Text="{Binding ContaCredito}" Width="140" Watermark="ex.: 2.1.01.001" />
+              <TextBox Text="{Binding ContaCredito}" Width="140" Watermark="ex.: 2.1.01.001" c:SeletorContaContabil.PesquisaF5="True" />
             </StackPanel>
             <StackPanel Margin="0,0,8,4">
               <TextBlock Text="Modo de integração" FontSize="11" Foreground="#475569" />
@@ -112,7 +112,7 @@
             </StackPanel>
             <StackPanel Margin="0,0,0,4">
               <TextBlock Text="Conta do cadastro (opc.)" FontSize="11" Foreground="#475569" />
-              <TextBox Text="{Binding SimContaCadastro}" Width="130" Watermark="2.1.01.005" />
+              <TextBox Text="{Binding SimContaCadastro}" Width="130" Watermark="2.1.01.005" c:SeletorContaContabil.PesquisaF5="True" />
             </StackPanel>
           </WrapPanel>
           <WrapPanel Orientation="Horizontal">

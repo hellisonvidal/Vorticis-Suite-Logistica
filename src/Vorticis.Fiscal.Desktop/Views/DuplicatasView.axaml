@@ -84,7 +84,7 @@
             <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Juros" /><TextBox Text="{Binding BaixaJuros}" Width="90" /></StackPanel>
             <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Multa" /><TextBox Text="{Binding BaixaMulta}" Width="90" /></StackPanel>
             <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Desconto" /><TextBox Text="{Binding BaixaDesconto}" Width="90" /></StackPanel>
-            <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Conta do banco ou caixa (código)" /><TextBox Text="{Binding BaixaConta}" Width="170" /></StackPanel>
+            <StackPanel Classes="campo"><TextBlock Classes="rot" Text="Conta do banco ou caixa (código)" /><TextBox Text="{Binding BaixaConta}" Width="170" c:SeletorContaContabil.PesquisaF5="True" /></StackPanel>
           </WrapPanel>
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Button Classes="mini accent" Content="Baixar selecionada" Command="{Binding BaixarCommand}" />
