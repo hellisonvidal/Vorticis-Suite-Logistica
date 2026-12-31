@@ -17,16 +17,19 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        PesquisaCadastro.RegistrarGlobalmente();
         InitializeComponent();
         // Sempre inicia maximizada (tela cheia, mantendo a barra de título com o nome do programa).
         WindowState = WindowState.Maximized;
         Opened += (_, _) => WindowState = WindowState.Maximized;
         // Fechar o sistema sempre pede confirmação.
         Closing += AoFechar;
-        // Esc na janela principal fecha a função do topo (as janelas das funções tratam o próprio Esc).
+        // Atalhos globais na janela principal: F4 abre busca rápida de telas; Delete exclui; Esc fecha a função do topo.
         KeyDown += (_, e) =>
         {
-            if (_vm?.Logado != true || _vm.FuncaoAtiva is not { } topo) return;
+            if (_vm?.Logado != true) return;
+            BuscaRapidaTelas.TratarF4(e, this, _vm);
+            if (_vm.FuncaoAtiva is not { } topo) return;
             TratarDelete(e, this, _vm, topo.ViewModel);
             TratarEsc(e, () => _vm.FecharFuncaoComConfirmacaoAsync(topo));
         };
@@ -263,6 +266,7 @@ public partial class MainWindow : Window
         };
         w.KeyDown += (_, e) =>
         {
+            BuscaRapidaTelas.TratarF4(e, w, dono);                               // F4 abre busca rápida de telas/funções
             TratarDelete(e, w, dono, f.ViewModel);                               // Delete exclui o registro selecionado (com confirmação)
             TratarEsc(e, () => dono.FecharFuncaoComConfirmacaoAsync(f));        // Esc fecha a função
         };

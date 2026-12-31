@@ -125,7 +125,13 @@ public abstract partial class MainViewModelBase : ObservableObject, IContexto, I
         modulo.RegistrarTelas(_catalogo);
         JanelasAbertas.CollectionChanged += (_, _) => OnPropertyChanged(nameof(TemJanelasAbertas));
         Menus = MontarMenus();
-        Atalhos = [.. modulo.Atalhos, new AtalhoTela("F1", TelasComuns.ManualContextual, "Manual do usuário (tópico desta tela)")];
+        Atalhos =
+        [
+            .. modulo.Atalhos,
+            new AtalhoTela("F1", TelasComuns.ManualContextual, "Manual do usuário (tópico desta tela)"),
+            new AtalhoTela("F4", null, "Ir para tela / função (busca rápida no menu)"),
+            new AtalhoTela("F5", null, "Pesquisa genérica de cadastros (contas contábeis, participantes, centros de custo e listas)"),
+        ];
         RecriarModulos();
     }
 
