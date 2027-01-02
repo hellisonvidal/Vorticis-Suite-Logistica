@@ -63,8 +63,8 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
                 new("marca", "Marca", "COALESCE(v.marca, '')"),
                 new("ano", "Ano", "COALESCE(v.ano_modelo::text, '')"),
                 new("frota", "Frota", "COALESCE(f.descricao, '')"),
-                new("situacao", "Situação", "v.situacao"),
-                new("hodometro", "Hodômetro", "v.hodometro_atual", TipoColuna.Inteiro),
+                new("situacao", "Situação", "CASE WHEN v.ativo THEN 'Ativo' ELSE 'Inativo' END"),
+                new("hodometro", "Hodômetro", "v.km_atual", TipoColuna.Valor),
             ]),
         new("Frotas", "frota_abastecimentos", "Abastecimentos",
             "frota.abastecimento a JOIN frota.veiculo v ON v.id = a.veiculo_id",
@@ -75,18 +75,18 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
                 new("combustivel", "Combustível", "a.combustivel"),
                 new("litros", "Litros", "a.litros", TipoColuna.Valor),
                 new("valor_total", "Valor total", "a.valor_total", TipoColuna.Valor),
-                new("hodometro", "Hodômetro", "a.hodometro", TipoColuna.Inteiro),
+                new("hodometro", "Hodômetro", "a.km", TipoColuna.Valor),
             ]),
         new("Frotas", "frota_ordens", "Ordens de serviço (Manutenção)",
             "frota.ordem_servico o JOIN frota.veiculo v ON v.id = o.veiculo_id",
-            "o.data_abertura", "o.data_abertura DESC, o.numero DESC",
+            "o.data", "o.data DESC, o.numero DESC",
             [
                 new("numero", "Nº OS", "o.numero", TipoColuna.Inteiro),
-                new("data", "Abertura", "o.data_abertura", TipoColuna.Data),
+                new("data", "Abertura", "o.data", TipoColuna.Data),
                 new("placa", "Placa", "v.placa"),
                 new("tipo", "Tipo", "o.tipo"),
                 new("situacao", "Situação", "o.situacao"),
-                new("total", "Valor total", "o.valor_total", TipoColuna.Valor),
+                new("total", "Valor total", "(o.valor_pecas + o.valor_mao_obra)", TipoColuna.Valor),
             ]),
         new("Transporte", "tms_coletas", "Coletas e agendamentos",
             "frota.coleta c LEFT JOIN core.participante rm ON rm.id = c.remetente_id LEFT JOIN core.participante ds ON ds.id = c.destinatario_id LEFT JOIN frota.veiculo v ON v.id = c.veiculo_id LEFT JOIN frota.motorista m ON m.id = c.motorista_id",
@@ -105,14 +105,14 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
                 new("situacao", "Situação", "c.situacao"),
             ]),
         new("Transporte", "tms_ctes", "Conhecimentos de transporte (CT-e)",
-            "frota.cte t LEFT JOIN core.participante tom ON tom.id = t.tomador_id",
-            "t.data_emissao", "t.data_emissao DESC, t.numero DESC",
+            "tms.cte t LEFT JOIN core.participante tom ON tom.id = t.tomador_id",
+            "t.emissao", "t.emissao DESC, t.numero DESC",
             [
                 new("numero", "Número", "t.numero", TipoColuna.Inteiro),
-                new("emissao", "Emissão", "t.data_emissao", TipoColuna.Data),
+                new("emissao", "Emissão", "t.emissao", TipoColuna.Data),
                 new("tomador", "Tomador", "COALESCE(tom.nome, '')"),
-                new("valor_frete", "Valor frete", "t.valor_frete", TipoColuna.Valor),
-                new("icms", "ICMS", "t.valor_icms", TipoColuna.Valor),
+                new("valor_frete", "Valor frete", "t.valor_total", TipoColuna.Valor),
+                new("icms", "ICMS", "t.icms", TipoColuna.Valor),
                 new("situacao", "Situação", "t.situacao"),
             ]),
         new("Faturamento", "fiscal_saidas", "Notas fiscais de saída",
@@ -185,14 +185,14 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
                 new("situacao", "Situação", "d.situacao"),
             ]),
         new("Contabilidade", "contab_plano", "Plano de contas",
-            "contabil.conta c",
+            "contabil.plano_contas c",
             null, "c.codigo",
             [
                 new("codigo", "Código", "c.codigo"),
-                new("nome", "Descrição", "c.nome"),
+                new("nome", "Descrição", "c.descricao"),
                 new("tipo", "Tipo", "c.tipo"),
-                new("natureza", "Natureza", "c.natureza"),
-                new("sintetica", "Sintética", "CASE WHEN c.aceita_lancamento THEN 'Analítica' ELSE 'Sintética' END"),
+                new("natureza", "Natureza", "c.natureza_saldo"),
+                new("sintetica", "Classificação", "CASE WHEN c.tipo = 'A' THEN 'Analítica' ELSE 'Sintética' END"),
             ]),
     ];
 
@@ -260,21 +260,25 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
     {
         if (FontesDoModulo.Count == 0) AtualizarFontesDoModulo(null);
         if (Contexto?.App is not { } app || Contexto.EmpresaId is not { } empresa) return;
-        await using var conn = await app.DataSource.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("""
-            SELECT id, modulo, fonte_dados, nome, descricao, colunas_json
-              FROM core.relatorio_customizado
-             WHERE empresa_id = @e
-             ORDER BY modulo, nome
-            """, conn);
-        cmd.Parameters.AddWithValue("e", empresa);
-        ModelosSalvos.Clear();
-        await using var r = await cmd.ExecuteReaderAsync();
-        while (await r.ReadAsync())
+        try
         {
-            var cols = JsonSerializer.Deserialize<List<string>>(r.GetString(5)) ?? [];
-            ModelosSalvos.Add(new RelatorioCustomizadoSalvo(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), cols));
+            await using var conn = await app.DataSource.OpenConnectionAsync();
+            await using var cmd = new NpgsqlCommand("""
+                SELECT id, modulo, fonte_dados, nome, descricao, colunas_json
+                  FROM core.relatorio_customizado
+                 WHERE empresa_id = @e
+                 ORDER BY modulo, nome
+                """, conn);
+            cmd.Parameters.AddWithValue("e", empresa);
+            ModelosSalvos.Clear();
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync())
+            {
+                var cols = JsonSerializer.Deserialize<List<string>>(r.GetString(5)) ?? [];
+                ModelosSalvos.Add(new RelatorioCustomizadoSalvo(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), cols));
+            }
         }
+        catch (Exception ex) { Erros.Add($"Erro ao carregar modelos salvos: {ex.Message}"); }
     }
 
     [RelayCommand]
@@ -299,41 +303,45 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
         var cols = ColunasDisponiveis.Where(c => c.Marcada).Select(c => c.Chave).ToList();
         if (cols.Count == 0) { Erros.Add("Marque ao menos uma coluna para o relatório."); return; }
 
-        var json = JsonSerializer.Serialize(cols);
-        await using var conn = await app.DataSource.OpenConnectionAsync();
-        if (_editandoId == 0)
+        try
         {
-            await using var cmd = new NpgsqlCommand("""
-                INSERT INTO core.relatorio_customizado (empresa_id, modulo, fonte_dados, nome, descricao, colunas_json)
-                VALUES (@e, @m, @f, @n, @d, @c) RETURNING id
-                """, conn);
-            cmd.Parameters.AddWithValue("e", empresa);
-            cmd.Parameters.AddWithValue("m", ModuloSelecionado);
-            cmd.Parameters.AddWithValue("f", fonte.Chave);
-            cmd.Parameters.AddWithValue("n", NomeRelatorio.Trim());
-            cmd.Parameters.AddWithValue("d", string.IsNullOrWhiteSpace(DescricaoRelatorio) ? DBNull.Value : DescricaoRelatorio.Trim());
-            cmd.Parameters.AddWithValue("c", json);
-            _editandoId = (long)(await cmd.ExecuteScalarAsync())!;
+            var json = JsonSerializer.Serialize(cols);
+            await using var conn = await app.DataSource.OpenConnectionAsync();
+            if (_editandoId == 0)
+            {
+                await using var cmd = new NpgsqlCommand("""
+                    INSERT INTO core.relatorio_customizado (empresa_id, modulo, fonte_dados, nome, descricao, colunas_json)
+                    VALUES (@e, @m, @f, @n, @d, @c) RETURNING id
+                    """, conn);
+                cmd.Parameters.AddWithValue("e", empresa);
+                cmd.Parameters.AddWithValue("m", ModuloSelecionado);
+                cmd.Parameters.AddWithValue("f", fonte.Chave);
+                cmd.Parameters.AddWithValue("n", NomeRelatorio.Trim());
+                cmd.Parameters.AddWithValue("d", string.IsNullOrWhiteSpace(DescricaoRelatorio) ? DBNull.Value : DescricaoRelatorio.Trim());
+                cmd.Parameters.AddWithValue("c", json);
+                _editandoId = (long)(await cmd.ExecuteScalarAsync())!;
+            }
+            else
+            {
+                await using var cmd = new NpgsqlCommand("""
+                    UPDATE core.relatorio_customizado
+                       SET modulo = @m, fonte_dados = @f, nome = @n, descricao = @d, colunas_json = @c, atualizado_em = now()
+                     WHERE id = @id AND empresa_id = @e
+                    """, conn);
+                cmd.Parameters.AddWithValue("id", _editandoId);
+                cmd.Parameters.AddWithValue("e", empresa);
+                cmd.Parameters.AddWithValue("m", ModuloSelecionado);
+                cmd.Parameters.AddWithValue("f", fonte.Chave);
+                cmd.Parameters.AddWithValue("n", NomeRelatorio.Trim());
+                cmd.Parameters.AddWithValue("d", string.IsNullOrWhiteSpace(DescricaoRelatorio) ? DBNull.Value : DescricaoRelatorio.Trim());
+                cmd.Parameters.AddWithValue("c", json);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            await CarregarModelosAsync();
+            ModeloSelecionado = ModelosSalvos.FirstOrDefault(m => m.Id == _editandoId);
+            Mensagem = $"Modelo \"{NomeRelatorio.Trim()}\" salvo para o módulo {ModuloSelecionado}.";
         }
-        else
-        {
-            await using var cmd = new NpgsqlCommand("""
-                UPDATE core.relatorio_customizado
-                   SET modulo = @m, fonte_dados = @f, nome = @n, descricao = @d, colunas_json = @c, atualizado_em = now()
-                 WHERE id = @id AND empresa_id = @e
-                """, conn);
-            cmd.Parameters.AddWithValue("id", _editandoId);
-            cmd.Parameters.AddWithValue("e", empresa);
-            cmd.Parameters.AddWithValue("m", ModuloSelecionado);
-            cmd.Parameters.AddWithValue("f", fonte.Chave);
-            cmd.Parameters.AddWithValue("n", NomeRelatorio.Trim());
-            cmd.Parameters.AddWithValue("d", string.IsNullOrWhiteSpace(DescricaoRelatorio) ? DBNull.Value : DescricaoRelatorio.Trim());
-            cmd.Parameters.AddWithValue("c", json);
-            await cmd.ExecuteNonQueryAsync();
-        }
-        await CarregarModelosAsync();
-        ModeloSelecionado = ModelosSalvos.FirstOrDefault(m => m.Id == _editandoId);
-        Mensagem = $"Modelo \"{NomeRelatorio.Trim()}\" salvo para o módulo {ModuloSelecionado}.";
+        catch (Exception ex) { Erros.Add($"Erro ao salvar modelo: {ex.Message}"); }
     }
 
     [RelayCommand]
@@ -346,14 +354,18 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
             return;
         }
         if (!await Contexto.ConfirmarAsync("Excluir relatório customizado", $"Excluir o modelo \"{sel.Nome}\"?")) return;
-        await using var conn = await app.DataSource.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand("DELETE FROM core.relatorio_customizado WHERE id = @id AND empresa_id = @e", conn);
-        cmd.Parameters.AddWithValue("id", sel.Id);
-        cmd.Parameters.AddWithValue("e", empresa);
-        await cmd.ExecuteNonQueryAsync();
-        NovoModelo();
-        await CarregarModelosAsync();
-        Mensagem = "Modelo excluído.";
+        try
+        {
+            await using var conn = await app.DataSource.OpenConnectionAsync();
+            await using var cmd = new NpgsqlCommand("DELETE FROM core.relatorio_customizado WHERE id = @id AND empresa_id = @e", conn);
+            cmd.Parameters.AddWithValue("id", sel.Id);
+            cmd.Parameters.AddWithValue("e", empresa);
+            await cmd.ExecuteNonQueryAsync();
+            NovoModelo();
+            await CarregarModelosAsync();
+            Mensagem = "Modelo excluído.";
+        }
+        catch (Exception ex) { Erros.Add($"Erro ao excluir modelo: {ex.Message}"); }
     }
 
     [RelayCommand]
@@ -365,60 +377,64 @@ public partial class RelatoriosCustomizadosViewModel(IContexto contexto) : Modul
         var cols = ColunasDisponiveis.Where(c => c.Marcada).Select(c => c.Coluna).ToList();
         if (cols.Count == 0) { Erros.Add("Marque ao menos uma coluna para gerar o relatório."); return; }
 
-        var ini = Inicio is { } di ? DateOnly.FromDateTime(di) : new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
-        var fim = Fim is { } df ? DateOnly.FromDateTime(df) : DateOnly.FromDateTime(DateTime.Today);
-
-        var aliasBase = fonte.TabelaFromSql.Split(' ')[1];
-        var whereExtra = fonte.Chave switch
+        try
         {
-            "fiscal_entradas" => " AND d.tipo_operacao = 'E'",
-            "fiscal_saidas" => " AND d.tipo_operacao = 'S'",
-            "fin_pagar" => " AND d.tipo = 'PAGAR'",
-            "fin_receber" => " AND d.tipo = 'RECEBER'",
-            _ => "",
-        };
-        var filtroData = fonte.ColunaDataSql is not null ? $" AND {fonte.ColunaDataSql} BETWEEN @ini AND @fim" : "";
-        var sql = $"SELECT {string.Join(", ", cols.Select(c => c.ExpressaoSql))} FROM {fonte.TabelaFromSql} WHERE {aliasBase}.empresa_id = @e{whereExtra}{filtroData} ORDER BY {fonte.OrderBySql} LIMIT 2000";
+            var ini = Inicio is { } di ? DateOnly.FromDateTime(di) : new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var fim = Fim is { } df ? DateOnly.FromDateTime(df) : DateOnly.FromDateTime(DateTime.Today);
 
-        await using var conn = await app.DataSource.OpenConnectionAsync();
-        await using var cmd = new NpgsqlCommand(sql, conn);
-        cmd.Parameters.AddWithValue("e", empresa);
-        if (fonte.ColunaDataSql is not null)
-        {
-            cmd.Parameters.AddWithValue("ini", ini);
-            cmd.Parameters.AddWithValue("fim", fim);
-        }
-
-        var linhas = new List<LinhaRelatorio>();
-        var totais = new decimal[cols.Count];
-        await using var r = await cmd.ExecuteReaderAsync();
-        while (await r.ReadAsync())
-        {
-            var valores = new object?[cols.Count];
-            for (var i = 0; i < cols.Count; i++)
+            var aliasBase = fonte.TabelaFromSql.Split(' ')[1];
+            var whereExtra = fonte.Chave switch
             {
-                if (r.IsDBNull(i)) { valores[i] = ""; continue; }
-                var v = r.GetValue(i);
-                valores[i] = v;
-                if (cols[i].Tipo == TipoColuna.Valor && v is decimal dec) totais[i] += dec;
-            }
-            linhas.Add(new LinhaRelatorio(valores));
-        }
-        if (linhas.Count > 0 && cols.Any(c => c.Tipo == TipoColuna.Valor))
-        {
-            var totLinha = new object?[cols.Count];
-            totLinha[0] = "TOTAL";
-            for (var i = 1; i < cols.Count; i++) totLinha[i] = cols[i].Tipo == TipoColuna.Valor ? totais[i] : "";
-            linhas.Add(new LinhaRelatorio(totLinha, Destaque: true));
-        }
+                "fiscal_entradas" => " AND d.tipo_operacao = 'E'",
+                "fiscal_saidas" => " AND d.tipo_operacao = 'S'",
+                "fin_pagar" => " AND d.tipo = 'PAGAR'",
+                "fin_receber" => " AND d.tipo = 'RECEBER'",
+                _ => "",
+            };
+            var filtroData = fonte.ColunaDataSql is not null ? $" AND {fonte.ColunaDataSql} BETWEEN @ini AND @fim" : "";
+            var sql = $"SELECT {string.Join(", ", cols.Select(c => c.ExpressaoSql))} FROM {fonte.TabelaFromSql} WHERE {aliasBase}.empresa_id = @e{whereExtra}{filtroData} ORDER BY {fonte.OrderBySql} LIMIT 2000";
 
-        var titulo = string.IsNullOrWhiteSpace(NomeRelatorio) ? $"{ModuloSelecionado} – {fonte.Nome}" : NomeRelatorio.Trim();
-        var tabela = new TabelaRelatorio(titulo, [.. cols.Select(c => new ColunaRelatorio(c.Titulo, c.Tipo))], linhas);
-        _ultimaTabela = tabela;
-        Exibidas.Clear();
-        Exibidas.Add(new Vorticis.Fiscal.Desktop.ViewModels.TabelaExibida(tabela));
-        ResumoExecucao = $"{linhas.Count - (linhas.Any(l => l.Destaque) ? 1 : 0)} registro(s) encontrado(s).";
-        Mensagem = linhas.Count == 0 ? "Nenhum registro encontrado no período." : "Relatório gerado. Você pode exportar para PDF, Excel (.xlsx) ou CSV.";
+            await using var conn = await app.DataSource.OpenConnectionAsync();
+            await using var cmd = new NpgsqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("e", empresa);
+            if (fonte.ColunaDataSql is not null)
+            {
+                cmd.Parameters.AddWithValue("ini", ini);
+                cmd.Parameters.AddWithValue("fim", fim);
+            }
+
+            var linhas = new List<LinhaRelatorio>();
+            var totais = new decimal[cols.Count];
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync())
+            {
+                var valores = new object?[cols.Count];
+                for (var i = 0; i < cols.Count; i++)
+                {
+                    if (r.IsDBNull(i)) { valores[i] = ""; continue; }
+                    var v = r.GetValue(i);
+                    valores[i] = v;
+                    if (cols[i].Tipo == TipoColuna.Valor && v is decimal dec) totais[i] += dec;
+                }
+                linhas.Add(new LinhaRelatorio(valores));
+            }
+            if (linhas.Count > 0 && cols.Any(c => c.Tipo == TipoColuna.Valor))
+            {
+                var totLinha = new object?[cols.Count];
+                totLinha[0] = "TOTAL";
+                for (var i = 1; i < cols.Count; i++) totLinha[i] = cols[i].Tipo == TipoColuna.Valor ? totais[i] : "";
+                linhas.Add(new LinhaRelatorio(totLinha, Destaque: true));
+            }
+
+            var titulo = string.IsNullOrWhiteSpace(NomeRelatorio) ? $"{ModuloSelecionado} – {fonte.Nome}" : NomeRelatorio.Trim();
+            var tabela = new TabelaRelatorio(titulo, [.. cols.Select(c => new ColunaRelatorio(c.Titulo, c.Tipo))], linhas);
+            _ultimaTabela = tabela;
+            Exibidas.Clear();
+            Exibidas.Add(new Vorticis.Fiscal.Desktop.ViewModels.TabelaExibida(tabela));
+            ResumoExecucao = $"{linhas.Count - (linhas.Any(l => l.Destaque) ? 1 : 0)} registro(s) encontrado(s).";
+            Mensagem = linhas.Count == 0 ? "Nenhum registro encontrado no período." : "Relatório gerado. Você pode exportar para PDF, Excel (.xlsx) ou CSV.";
+        }
+        catch (Exception ex) { Erros.Add($"Erro ao gerar relatório: {ex.Message}"); }
     }
 
     private void SalvarExportacao(string ext, byte[] conteudo)

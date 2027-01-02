@@ -120,7 +120,7 @@ public class ParametrosMenusLoteTests(SessaoHeadless headless, Vorticis.Infra.Te
         var adm = await db.AdminAsync();
         await db.App.Perfis.ConcluirConfiguracaoInicialAsync(new SessaoUsuario(adm, "admin_teste", "Admin", true, false), TestContext.Current.CancellationToken);
         var empresa = await db.CriarEmpresaAsync("27183946000359");
-        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
+        await db.EscalarAsync<int>("UPDATE core.empresa SET modulo_frota = TRUE, configuracao_inicial_concluida = TRUE WHERE id = @e RETURNING 1", ("e", empresa));
         var outro = await db.EscalarAsync<long>("INSERT INTO core.usuario (login, nome, senha_hash, administrador) VALUES ('outro_menu', 'Outro', 'x', FALSE) RETURNING id");
         var ct = TestContext.Current.CancellationToken;
         var ok = await ForaDaSessao(headless.Sessao.Dispatch(async () =>

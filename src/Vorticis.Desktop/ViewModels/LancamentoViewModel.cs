@@ -594,6 +594,15 @@ public partial class LancamentoViewModel : ModuloViewModel, Comum.ViewModels.IAl
         }
         if (!await GravarAsync(app, empresa, usuario, propostas, linhasOrigem)) return;
         var ultimaData = preenchidas[^1].Data;
+        var dataSalva = propostas[^1].Data;
+        var foraDoPeriodo = ListaInicio is null || ListaFim is null
+            || dataSalva < DateOnly.FromDateTime(ListaInicio.Value)
+            || dataSalva > DateOnly.FromDateTime(ListaFim.Value);
+        if (foraDoPeriodo)
+        {
+            ListaInicio = new DateTime(dataSalva.Year, 1, 1);
+            ListaFim = new DateTime(dataSalva.Year, 12, 31);
+        }
         Limpar();
         Linhas[0].Data = ultimaData;
         DigitacaoAberta = false;                            // fecha o pop-up; a grade se atualiza e recebe o foco

@@ -78,9 +78,13 @@ public static class PesquisaCadastro
 
         e.Handled = true;
         cb.IsDropDownOpen = false;
-        var escolhido = await EscolherItemAsync(dono, "Pesquisar cadastro (F5)", itens, cb.SelectedItem);
-        if (escolhido is not null)
-            cb.SelectedItem = escolhido;
+        try
+        {
+            var escolhido = await EscolherItemAsync(dono, "Pesquisar cadastro (F5)", itens, cb.SelectedItem);
+            if (escolhido is not null)
+                cb.SelectedItem = escolhido;
+        }
+        catch { /* evita queda do processo em erro de UI/banco */ }
     }
 
     private static async void AoTeclarAutoComplete(AutoCompleteBox ac, KeyEventArgs e)
@@ -88,32 +92,36 @@ public static class PesquisaCadastro
         if (e.Handled || e.Key != Key.F5 || e.KeyModifiers != KeyModifiers.None || !ac.IsEnabled) return;
         if (TopLevel.GetTopLevel(ac) is not Window dono) return;
 
-        // Se for campo de conta contábil (ex.: Lançamentos), abre o seletor completo do plano de contas
-        if (ac.Tag is string tag && tag.Contains("conta", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            var ctx = ObterContexto(ac, dono);
-            if (ctx is not null)
+            // Se for campo de conta contábil (ex.: Lançamentos), abre o seletor completo do plano de contas
+            if (ac.Tag is string tag && tag.Contains("conta", StringComparison.OrdinalIgnoreCase))
             {
-                e.Handled = true;
-                ac.IsDropDownOpen = false;
-                if (await SeletorContaContabil.EscolherAsync(dono, ctx, ac.Text) is { } c)
-                    ac.Text = c.Codigo;
-                return;
+                var ctx = ObterContexto(ac, dono);
+                if (ctx is not null)
+                {
+                    e.Handled = true;
+                    ac.IsDropDownOpen = false;
+                    if (await SeletorContaContabil.EscolherAsync(dono, ctx, ac.Text) is { } c)
+                        ac.Text = c.Codigo;
+                    return;
+                }
+            }
+
+            if (ac.ItemsSource is not IEnumerable origem) return;
+            var itens = origem.Cast<object>().ToList();
+            if (itens.Count == 0) return;
+
+            e.Handled = true;
+            ac.IsDropDownOpen = false;
+            var escolhido = await EscolherItemAsync(dono, "Pesquisar cadastro (F5)", itens, ac.SelectedItem);
+            if (escolhido is not null)
+            {
+                ac.SelectedItem = escolhido;
+                ac.Text = escolhido.ToString();
             }
         }
-
-        if (ac.ItemsSource is not IEnumerable origem) return;
-        var itens = origem.Cast<object>().ToList();
-        if (itens.Count == 0) return;
-
-        e.Handled = true;
-        ac.IsDropDownOpen = false;
-        var escolhido = await EscolherItemAsync(dono, "Pesquisar cadastro (F5)", itens, ac.SelectedItem);
-        if (escolhido is not null)
-        {
-            ac.SelectedItem = escolhido;
-            ac.Text = escolhido.ToString();
-        }
+        catch { /* evita queda do processo em erro de UI/banco */ }
     }
 
     private static async void AoTeclarTextBox(object? sender, KeyEventArgs e)
@@ -126,32 +134,36 @@ public static class PesquisaCadastro
         if (dono is null || contexto is null) return;
 
         e.Handled = true;
-        switch (tipo)
+        try
         {
-            case TipoPesquisaCadastro.ContaContabil:
-                if (await SeletorContaContabil.EscolherAsync(dono, contexto, tb.Text) is { } conta)
-                {
-                    tb.Text = conta.Codigo;
-                    tb.CaretIndex = conta.Codigo.Length;
-                }
-                break;
+            switch (tipo)
+            {
+                case TipoPesquisaCadastro.ContaContabil:
+                    if (await SeletorContaContabil.EscolherAsync(dono, contexto, tb.Text) is { } conta)
+                    {
+                        tb.Text = conta.Codigo;
+                        tb.CaretIndex = conta.Codigo.Length;
+                    }
+                    break;
 
-            case TipoPesquisaCadastro.Participante:
-                if (await EscolherParticipanteAsync(dono, contexto, tb.Text) is { } part)
-                {
-                    tb.Text = part;
-                    tb.CaretIndex = part.Length;
-                }
-                break;
+                case TipoPesquisaCadastro.Participante:
+                    if (await EscolherParticipanteAsync(dono, contexto, tb.Text) is { } part)
+                    {
+                        tb.Text = part;
+                        tb.CaretIndex = part.Length;
+                    }
+                    break;
 
-            case TipoPesquisaCadastro.CentroCusto:
-                if (await EscolherCentroCustoAsync(dono, contexto, tb.Text) is { } cc)
-                {
-                    tb.Text = cc;
-                    tb.CaretIndex = cc.Length;
-                }
-                break;
+                case TipoPesquisaCadastro.CentroCusto:
+                    if (await EscolherCentroCustoAsync(dono, contexto, tb.Text) is { } cc)
+                    {
+                        tb.Text = cc;
+                        tb.CaretIndex = cc.Length;
+                    }
+                    break;
+            }
         }
+        catch { /* evita queda do processo em erro de UI/banco */ }
     }
 
     private sealed record ItemPesquisa(object Valor, string Texto)

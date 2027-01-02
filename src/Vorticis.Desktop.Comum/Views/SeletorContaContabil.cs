@@ -50,12 +50,16 @@ public static class SeletorContaContabil
         var contexto = ObterContexto(tb, dono);
         if (dono is null || contexto is null) return;
         e.Handled = true;
-        var escolhida = await EscolherAsync(dono, contexto, tb.Text);
-        if (escolhida is { } c)
+        try
         {
-            tb.Text = c.Codigo;
-            tb.CaretIndex = c.Codigo.Length;
+            var escolhida = await EscolherAsync(dono, contexto, tb.Text);
+            if (escolhida is { } c)
+            {
+                tb.Text = c.Codigo;
+                tb.CaretIndex = c.Codigo.Length;
+            }
         }
+        catch { /* evita queda do processo em erro de UI/banco */ }
     }
 
     private static IContexto? ObterContexto(Control origem, Window? dono)

@@ -20,12 +20,12 @@ public sealed class GraficoControl : Control
     /// <summary>Cores das séries 1 a 4, sempre nesta ordem (azul, laranja, água, amarelo).</summary>
     public static readonly IReadOnlyList<Color> Cores = [Color.Parse("#2a78d6"), Color.Parse("#eb6834"), Color.Parse("#1baf7a"), Color.Parse("#eda100")];
 
-    private static readonly IBrush Superficie = new SolidColorBrush(Color.Parse("#fcfcfb"));
-    private static readonly IBrush TextoPrimario = new SolidColorBrush(Color.Parse("#0b0b0b"));
-    private static readonly IBrush TextoSecundario = new SolidColorBrush(Color.Parse("#52514e"));
-    private static readonly IPen Grade = new Pen(new SolidColorBrush(Color.Parse("#e6e5e1")), 1);
-    private static readonly IPen Base = new Pen(new SolidColorBrush(Color.Parse("#a3a29d")), 1);
-    private static readonly IBrush Destaque = new SolidColorBrush(Color.Parse("#0b0b0b"), 0.05);
+    private static readonly IBrush Superficie = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#fcfcfb"));
+    private static readonly IBrush TextoPrimario = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#0b0b0b"));
+    private static readonly IBrush TextoSecundario = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#52514e"));
+    private static readonly IPen Grade = new Avalonia.Media.Immutable.ImmutablePen(new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#e6e5e1")), 1);
+    private static readonly IPen Base = new Avalonia.Media.Immutable.ImmutablePen(new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#a3a29d")), 1);
+    private static readonly IBrush Destaque = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#0b0b0b"), 0.05);
     private static readonly Typeface Fonte = new("Inter, Segoe UI, Arial");
     private int _hover = -1;
 

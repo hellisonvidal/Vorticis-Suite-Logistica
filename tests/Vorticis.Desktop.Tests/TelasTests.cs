@@ -235,6 +235,8 @@ public class TelasTests(BancoDeTeste db, SessaoHeadless headless) : IClassFixtur
                   FROM core.empresa WHERE id = @id
                 """,
                 ("id", empresa.Id)));
+            await db.EscalarAsync<int>("UPDATE core.empresa SET configuracao_inicial_concluida = TRUE WHERE id = @id RETURNING 1", ("id", empresa.Id));
+            await vm.AtualizarPermissoesAsync();
 
             // Alterar: telefone
             await emp.CarregarSelecionadaAsync();
@@ -521,6 +523,7 @@ public class TelasTests(BancoDeTeste db, SessaoHeadless headless) : IClassFixtur
             Assert.Equal("1.1.01.004", plano.Codigo);                // sugestão da próxima irmã
             Assert.Contains("Subconta de 1.1.01", plano.DicaPai);
             plano.Descricao = "Caixa da filial";
+            plano.DataInclusao = new DateTime(2026, 1, 1);
             await plano.SalvarCommand.ExecuteAsync(null);
             Assert.Empty(plano.Erros);
             Assert.True(plano.EmConsulta);
@@ -642,6 +645,7 @@ public class TelasTests(BancoDeTeste db, SessaoHeadless headless) : IClassFixtur
             // Estorno na própria tela de lançamento: o lançamento estornado continua na lista, marcado
             vm.AbrirCommand.Execute(Telas.Lancamento);
             var lanc = vm.Lancamento;
+            (lanc.ListaInicio, lanc.ListaFim) = (new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
             await lanc.CarregarAsync();
             Assert.Equal(3, lanc.Efetuados.Count);
             lanc.EfetuadoSelecionado = lanc.Efetuados.Single(e => e.Numero == 3);

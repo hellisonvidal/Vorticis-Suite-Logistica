@@ -42,7 +42,7 @@ public partial class MainWindow : Window
         {
             if (_vm?.Logado == true) AtualizarPesquisaFuncoes(_vm);
         };
-        CaixaPesquisaFuncoes.SelectionChanged += (_, _) =>
+        CaixaPesquisaFuncoes.DropDownClosed += (_, _) =>
         {
             if (_vm?.Logado != true || CaixaPesquisaFuncoes.SelectedItem is not BuscaRapidaTelas.TelaItem item) return;
             CaixaPesquisaFuncoes.SelectedItem = null;
@@ -52,12 +52,22 @@ public partial class MainWindow : Window
         CaixaPesquisaFuncoes.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter || _vm?.Logado != true) return;
+            if (CaixaPesquisaFuncoes.SelectedItem is BuscaRapidaTelas.TelaItem selecionado)
+            {
+                e.Handled = true;
+                CaixaPesquisaFuncoes.IsDropDownOpen = false;
+                CaixaPesquisaFuncoes.SelectedItem = null;
+                CaixaPesquisaFuncoes.Text = "";
+                BuscaRapidaTelas.AbrirItem(selecionado, _vm, Suite);
+                return;
+            }
             var texto = (CaixaPesquisaFuncoes.Text ?? "").Trim();
             if (texto.Length == 0) return;
             var lista = CaixaPesquisaFuncoes.ItemsSource as IEnumerable<BuscaRapidaTelas.TelaItem> ?? BuscaRapidaTelas.ListarTelas(_vm, Suite);
             var match = lista.FirstOrDefault(t => t.Caminho.Contains(texto, StringComparison.OrdinalIgnoreCase));
             if (match is null) return;
             e.Handled = true;
+            CaixaPesquisaFuncoes.IsDropDownOpen = false;
             CaixaPesquisaFuncoes.SelectedItem = null;
             CaixaPesquisaFuncoes.Text = "";
             BuscaRapidaTelas.AbrirItem(match, _vm, Suite);

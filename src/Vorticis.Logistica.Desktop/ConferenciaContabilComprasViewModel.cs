@@ -15,10 +15,10 @@ namespace Vorticis.Logistica.Desktop;
 /// <summary>Linha de documento na tela de conferência e contabilização de compras, com cores distintas para contabilizados e pendentes.</summary>
 public sealed partial class DocumentoConferenciaLinha(DocumentoFiscal documento) : ObservableObject
 {
-    private static readonly IBrush FundoContabilizada = new SolidColorBrush(Color.Parse("#DCFCE7"));
-    private static readonly IBrush TextoContabilizada = new SolidColorBrush(Color.Parse("#166534"));
-    private static readonly IBrush FundoPendente = new SolidColorBrush(Color.Parse("#FEF3C7"));
-    private static readonly IBrush TextoPendente = new SolidColorBrush(Color.Parse("#92400E"));
+    private static readonly IBrush FundoContabilizada = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#DCFCE7"));
+    private static readonly IBrush TextoContabilizada = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#166534"));
+    private static readonly IBrush FundoPendente = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#FEF3C7"));
+    private static readonly IBrush TextoPendente = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#92400E"));
 
     public DocumentoFiscal Documento { get; } = documento;
     [ObservableProperty] private bool _marcada;
@@ -133,11 +133,14 @@ public partial class ConferenciaContabilComprasViewModel(IContexto contexto) : M
 
         var ids = alvos.Select(a => a.Id).ToArray();
         await using var upd = new NpgsqlCommand("""
-            UPDATE fiscal.documento
+            UPDATE fiscal.documento d
                SET conta_debito  = COALESCE(NULLIF(@d, ''), conta_debito),
                    conta_credito = COALESCE(NULLIF(@c, ''), conta_credito),
                    atualizado_em = now()
-             WHERE empresa_id = @e AND id = ANY(@ids) AND lancamento_id IS NULL
+             WHERE d.empresa_id = @e AND d.id = ANY(@ids)
+               AND (d.lancamento_id IS NULL OR NOT EXISTS (
+                   SELECT 1 FROM contabil.lancamento l WHERE l.id = d.lancamento_id AND l.status = 'EFETIVADO'
+               ))
             """, conn);
         upd.Parameters.AddWithValue("e", empresa);
         upd.Parameters.AddWithValue("d", deb);
